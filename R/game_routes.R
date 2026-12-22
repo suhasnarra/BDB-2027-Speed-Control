@@ -39,7 +39,8 @@ score_game_curves <- function(curves, model, ref = curves) {
 }
 
 #' Rank correlation of combine Speed Control with each receiver's average game score, by route and over all routes, with a
-#' 90% bootstrap interval, and the game score's agreement between a receiver's odd and even routes (split_half).
+#' 90% bootstrap interval. split_half = agreement of the game score between a receiver's odd and even routes; reliability =
+#' the same for all his routes together (Spearman-Brown).
 game_transfer <- function(routes, scores, B = 2000L) {
   set.seed(SEED); routes <- routes[order(game_id, play_id)]
   one <- function(d) {
@@ -50,7 +51,7 @@ game_transfer <- function(routes, scores, B = 2000L) {
     data.table(receivers = nrow(w), routes = as.integer(median(w$n)), rho = rho(w$speed_control, w$game),
                lo = quantile(boot, 0.05), hi = quantile(boot, 0.95), split_half = rho(h[[2]], h[[3]]))
   }
-  rbind(routes[, one(.SD), by = route], data.table(route = "ALL", one(routes)))
+  rbind(routes[, one(.SD), by = route], data.table(route = "ALL", one(routes)))[, reliability := 2 * split_half / (1 + split_half)][]
 }
 
 #' One game route next to the same receiver's combine drill: his speed in the game, at the combine and the best Speed
