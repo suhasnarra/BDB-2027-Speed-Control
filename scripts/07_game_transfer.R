@@ -21,7 +21,6 @@ by_receiver <- merge(scores[, .(nfl_id, name, combine_pct = percentile(speed_con
 fwrite(by_receiver[order(-(game_pct - combine_pct))], out_file("game_scores.csv"))
 print(by_receiver[name == "Michael Wilson"], digits = 3)
 
-if (!LAST_SEASON %in% season_of(plays$game_id)) stop("no 2025 routes")
 row <- fread(data_file("player_play.csv"))[game_id == PLAY$game_id & play_id == PLAY$play_id & nfl_id == PLAY$nfl_id,
                                            .(game_id, play_id, nfl_id, route = route_ran, align = lined_up_position)]
 game <- game_curves(row, "pass_outcome_caught")

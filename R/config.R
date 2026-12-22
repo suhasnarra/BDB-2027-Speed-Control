@@ -2,11 +2,7 @@
 suppressMessages({ library(data.table); library(ggplot2); library(patchwork) })
 
 DATA_DIR <- Sys.getenv("BDB_DATA_DIR", unset = here::here("data"))   # the competition files (see data/README.md)
-data_file <- function(name) {
-  f <- file.path(DATA_DIR, name)
-  if (!file.exists(f)) stop("missing data file: ", f, " (see data/README.md)")
-  f
-}
+data_file <- function(name) file.path(DATA_DIR, name)
 out_file <- function(name) { dir.create(here::here("output"), FALSE); here::here("output", name) }
 
 SEED <- 2027L

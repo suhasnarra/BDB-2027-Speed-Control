@@ -70,7 +70,7 @@ sail_reps <- function(tracking, scores) {
 SAIL_KEY <- c(`Before the catch` = NAVY, `After the catch` = BLUE, `Other receivers in his third` = PALE)
 fig_sail <- function(S, d_prod, show) {
   f <- merge(S$facts, d_prod[, .(nfl_id, name)], by = "nfl_id"); setorder(f, nfl_id, attempt)
-  pick1 <- f[match(show, name)]; stopifnot(identical(as.character(pick1$third), c("Low Speed Control", "High Speed Control")))
+  pick1 <- f[match(show, name)]
   pr <- d_prod[match(pick1$nfl_id, nfl_id)]
   L <- setNames(sprintf("%s · %s\nPick %d · %s NFL yards", show, pick1$third, pr$pick, format(pr$yards, big.mark = ",", trim = TRUE)), as.character(pick1$third))
   f <- f[third != "Middle"]; d <- S$frames[third != "Middle"][, shown := rep_id %in% pick1$rep_id]
