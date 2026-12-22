@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Route and Speed Control Viewer</title>
+<style>
+:root{color-scheme:light;--navy:#00205B;--blue:#2a6fdb;--sky:#7FB5E6;--gray:#7C7E7F;--ink:#14213d;--mut:#5b6068;--line:#e6e9ee}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+header{background:var(--navy);color:#fff}
+.in{max-width:1240px;margin:0 auto;padding:16px 20px}
+h1{font-size:30px;line-height:1.1;margin:0}
+header p{margin:4px 0 0;color:#d5dfef}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:14px}
+.ctl label,.f{font-size:13px;color:#d5dfef;display:grid;gap:4px}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #9fb3d1;background:#fff;color:var(--ink);padding:0 12px;cursor:pointer}
+select{max-width:100%}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+.seg button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:var(--navy);font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mut)}
+.key i{display:inline-block;width:24px;height:5px;border-radius:3px;margin-right:7px;vertical-align:middle}
+.key svg{display:inline-block;width:22px;height:16px;margin-right:6px;vertical-align:middle}
+.key i.s{height:5px;background:#5b6068;border-radius:0}
+.key i.d{height:0;border-top:3px dashed var(--gray);border-radius:0}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px;margin-top:10px}
+h2{font-size:17px;margin:0 0 4px}
+svg{display:block;width:100%;height:430px;touch-action:pan-y}
+svg text{font:13px "Helvetica Neue",Helvetica,Arial,sans-serif;fill:var(--mut)}
+svg text.ball{font-weight:700;fill:#7a4316;paint-order:stroke;stroke:#fff;stroke-width:4px}
+svg text.ph{font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px}
+#balln,#note{color:var(--mut);font-size:14px;margin:8px 0 0;min-height:20px}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)}
+.bar .in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;align-items:center;padding-block:10px}
+#play{background:var(--navy);color:#fff;border-color:var(--navy);min-width:84px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+#read{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 28px;font-size:15px;color:var(--mut)}
+#read b{color:var(--ink);font-variant-numeric:tabular-nums}
+.how{color:var(--mut);font-size:13px;max-width:80ch}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr);gap:8px}svg{height:240px}h1{font-size:25px}.in{padding-inline:16px}}
+</style></head><body>
+<header><div class="in"><h1 id="ttl">Route and Speed Control</h1><p id="sub"></p>
+<div class="ctl"><label>Receiver<select id="who"></select></label>
+<div class="f">Route<span class="seg" id="route" role="group" aria-label="Route"></span></div>
+<label id="repw">Rep<select id="rep"></select></label></div></div></header>
+<main class="in">
+<div class="key"><span><i style="background:var(--navy)"></i>Stem</span><span><i style="background:var(--blue)"></i>Break</span><span><i style="background:var(--sky)"></i>Exit</span><span><i style="background:#c3c8cf"></i>After the exit</span><span><i class="s"></i>Sideline</span><span id="ballk"><svg viewBox="-11 -8 22 16" aria-hidden="true"><path d="M-9 0Q0 -11 9 0Q0 11 -9 0Z" fill="#9a5a22" stroke="#7a4316" stroke-width="2"/></svg>Ball arrives</span><span><i class="d"></i>Best Speed Control: the speed pattern that best tracks NFL production*</span></div>
+<div class="two"><section><h2>Route path</h2><svg id="path" role="img" aria-label="Route path"></svg></section>
+<section><h2>Speed over the rep</h2><svg id="spd" role="img" aria-label="Speed over the rep"></svg></section></div>
+<p id="balln"></p><p id="note"></p>
+<p class="how">* Drawn at the strength of the top 10% of receivers on this route.</p>
+</main>
+<div class="bar"><div class="in"><button id="play">Play</button><input type="range" id="t" min="0" max="1" step="0.01" value="0" aria-label="Time in the rep"><div id="read"></div></div></div>
+<script>{
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id),NAME={speed_out:'Speed out',sail:'Slot sail',corner:'Post-corner'};
+const COL=['#00205B','#2a6fdb','#7FB5E6','#c3c8cf'],PH=['Stem','Break','Exit','After the exit'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const of=(id,dr)=>D.reps.filter(r=>r.id==id&&r.drill==dr);
+const sd=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2)+' SD';
+// one scale per drill, so receivers can be compared
+const LIM={};for(const k of D.drills){const R=D.reps.filter(r=>r.drill==k);
+  LIM[k]={x0:Math.min(...R.map(r=>Math.min(r.side,...r.x)))-1,x1:Math.max(...R.map(r=>Math.max(r.side,...r.x)))+1,y1:Math.max(...R.map(r=>Math.max(...r.y)))+2,s:Math.ceil(Math.max(...R.map(r=>Math.max(...r.s))))}}
+let me=D.players.find(p=>p.name=='Ladd McConkey')||D.players[0],dr='speed_out',rep,prof,T=0,timer=0,S={};
+$('who').innerHTML=[...new Set(D.players.map(p=>p.year))].map(y=>`<optgroup label="${y} class">`+D.players.filter(p=>p.year==y).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')+'</optgroup>').join('');
+$('route').innerHTML=D.drills.map(k=>`<button data-k="${k}">${NAME[k]}</button>`).join('');
+const at=(a,u)=>{const p=u*(a.length-1),i=Math.min(a.length-2,Math.floor(p));return a[i]+(a[i+1]-a[i])*(p-i)};
+const ticks=(a,b,st)=>{const o=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)o.push(v);return o};
+// contiguous runs of one phase, each joined to the next
+const runs=r=>{const o=[];r.p.forEach((p,i)=>{const l=o[o.length-1];if(l&&l.p==p)l.b=i;else{if(l)l.b=i;o.push({p,a:i,b:i})}});return o};
+const line=(r,q,X,Y)=>{let s='';for(let i=q.a;i<=q.b;i++)s+=(s?'L':'M')+X(i).toFixed(1)+' '+Y(i).toFixed(1);return `<path d="${s}" fill="none" stroke="${COL[q.p]}" stroke-width="${q.p==3?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`};
+const dot='<circle class="dot" r="8" fill="#fff" stroke="#00205B" stroke-width="4"/>';
+function draw(){const R=runs(rep),L=LIM[dr],n=rep.s.length;
+ {const v=$('path'),W=v.clientWidth,H=v.clientHeight,l=36,b=36,k=Math.min((W-l-12)/(L.x1-L.x0),(H-b-26)/(L.y1+2)),ox=l+(W-l-12-k*(L.x1-L.x0))/2;
+  const X=x=>ox+(x-L.x0)*k,Y=y=>H-b-(y+2)*k,r=ox+k*(L.x1-L.x0);let g='';
+  for(const y of ticks(0,L.y1,dr=='speed_out'?5:10))g+=`<path d="M${ox} ${Y(y)}H${r}" stroke="${y?'#e6e9ee':'#7C7E7F'}"/><text x="${ox-6}" y="${Y(y)+4}" text-anchor="end">${y}</text>`;
+  g+=`<text x="${(ox+r)/2}" y="${H-8}" text-anchor="middle">Yards downfield, from the start of the rep</text>`;
+  {const x=X(rep.side),y0=Y(-1),y1=Y(L.y1);g+=`<path d="M${x} ${y0}V${y1}" stroke="#5b6068" stroke-width="4"/><text x="${x}" y="${y1-6}" text-anchor="${rep.side<0?'start':'end'}">Sideline</text>`;}
+  for(const q of R)g+=line(rep,q,i=>X(rep.x[i]),i=>Y(rep.y[i]));
+  if(rep.cut)for(const q of R)if(q.p<3){const m=(q.a+q.b)>>1,up=q.p==2&&dr=='speed_out';g+=`<text class="ph" x="${X(rep.x[m])+(up?0:14)}" y="${Y(rep.y[m])+(up?-14:5)}" text-anchor="${up?'middle':'start'}">${PH[q.p]}</text>`}
+  if(rep.ball!=null){const x=X(rep.side);
+   const u=rep.ball/((n-1)/10),bx=X(at(rep.x,u)),by=Y(at(rep.y,u)),so=dr=='speed_out';
+   g+=`<path transform="translate(${bx} ${by})" d="M-11 0Q0 -13 11 0Q0 13 -11 0Z" fill="#9a5a22" stroke="#7a4316" stroke-width="2"/><text class="ball" x="${so?Math.max(bx-11,x+8):bx-16}" y="${by+(so?26:-8)}" text-anchor="${so?'start':'end'}">Ball</text>`}
+  v.innerHTML=g+dot;S.px=u=>[X(at(rep.x,u)),Y(at(rep.y,u))]}
+ {const v=$('spd'),W=v.clientWidth,H=v.clientHeight,l=36,b=36,top=24,end=(n-1)/10,X=t=>l+t/end*(W-l-14),Y=s=>H-b-s/L.s*(H-b-top);let g='';
+  if(rep.cut)for(const q of R)if(q.p==1||q.p==2)g+=`<rect x="${X(q.a/10)}" y="${top}" width="${X(q.b/10)-X(q.a/10)}" height="${H-b-top}" fill="${COL[q.p]}" opacity=".1"/>`;
+  for(const s of ticks(0,L.s,2))g+=`<path d="M${l} ${Y(s)}H${W-14}" stroke="${s?'#e6e9ee':'#7C7E7F'}"/><text x="${l-6}" y="${Y(s)+4}" text-anchor="end">${s}</text>`;
+  for(const t of ticks(0,end,1))g+=`<text x="${X(t)}" y="${H-b+17}" text-anchor="middle">${t}</text>`;
+  g+=`<text x="${(l+W)/2}" y="${H-3}" text-anchor="middle">Seconds</text><text x="${l}" y="13">Speed (yards per second)</text>`;
+  g+=`<path d="${prof.map((s,i)=>(i?'L':'M')+X(i/(prof.length-1)*end).toFixed(1)+' '+Y(s).toFixed(1)).join('')}" fill="none" stroke="#7C7E7F" stroke-width="3" stroke-dasharray="8 6"/>`;
+  for(const q of R)g+=line(rep,q,i=>X(i/10),i=>Y(rep.s[i]));
+  if(rep.cut)for(const q of R)if(q.p<3)g+=`<text class="ph" x="${X((q.a+q.b)/20)}" y="${H-b-10}" text-anchor="middle">${PH[q.p]}</text>`;
+  v.innerHTML=g+`<path class="now" stroke="#00205B" stroke-width="1"/><circle class="tg" r="5" fill="#7C7E7F" stroke="#fff" stroke-width="2"/>`+dot;
+  S.sx=t=>X(t);S.sy=Y;S.end=end;S.inv=px=>Math.max(0,Math.min(end,(px-l)/(W-l-14)*end));S.box=[top,H-b]}
+ move()}
+const side=u=>{const v=(rep.side-at(rep.x,u))*Math.sign(rep.side);return v>=0?v.toFixed(1)+' yd':(-v).toFixed(1)+' yd past it'};
+function move(){T=Math.min(T,S.end);const u=T/S.end,p=S.px(u),s=at(rep.s,u),g=at(prof,u),f=rep.p[Math.round(u*(rep.p.length-1))],a=$('path').querySelector('.dot'),b=$('spd');
+ a.setAttribute('cx',p[0]);a.setAttribute('cy',p[1]);const x=S.sx(T),d=b.querySelector('.dot'),q=b.querySelector('.tg');
+ d.setAttribute('cx',x);d.setAttribute('cy',S.sy(s));q.setAttribute('cx',x);q.setAttribute('cy',S.sy(g));b.querySelector('.now').setAttribute('d',`M${x} ${S.box[0]}V${S.box[1]}`);
+ $('t').value=T;$('t').setAttribute('aria-valuetext',T.toFixed(1)+' seconds');const k=s-g;
+ $('read').innerHTML=`<span><b>${T.toFixed(1)} s</b></span>`+(rep.cut?`<span>Phase <b>${PH[f]}</b></span>`:'')+`<span>Speed <b>${s.toFixed(1)} yd/s</b></span><span>Best Speed Control <b>${g.toFixed(1)} yd/s</b></span><span><b>${Math.abs(k).toFixed(1)} yd/s ${k>=0?'faster':'slower'}</b> than best Speed Control</span><span>To the sideline <b>${side(u)}</b></span>`}
+function pick(keep){stop();for(const b of $('route').children){b.disabled=!of(me.id,b.dataset.k).length;b.setAttribute('aria-pressed',b.dataset.k==dr)}
+ const R=of(me.id,dr);if(!keep)rep=R.find(r=>r.cut)||R[0];
+ $('rep').innerHTML=R.map((r,i)=>`<option value="${i}">${i+1} of ${R.length}</option>`).join('');$('rep').value=R.indexOf(rep);$('repw').style.display=R.length>1?'':'none';
+ prof=D.profiles.find(p=>p.drill==dr&&p.year==me.year).target;$('who').value=me.id;
+ $('ttl').textContent=me.name+', '+NAME[dr].toLowerCase();
+ $('sub').textContent=`${me.year} class, ${me.pick==262?'undrafted':'pick '+me.pick}. Speed Control on this route ${sd(me[dr])}, overall ${sd(me.speed_control)} (scored without him).`;
+ $('note').textContent=rep.cut?(dr=='corner'?'On the post-corner, the break is the corner cut. The post move before it is part of the stem.':''):'The cut finder found no clean break in this rep, so its path is not split into phases.';
+ const tr=rep.ball!=null;$('ballk').style.display=tr?'':'none';
+ $('balln').textContent=tr?'The football marks where the receiver was when the tracked ball reached him.':'Ball location is not shown because the ball was not tracked to the receiver on this rep.';
+ T=0;$('t').max=(rep.s.length-1)/10;draw()}
+function stop(){cancelAnimationFrame(timer);timer=0;$('play').textContent='Play'}
+function play(){if(timer)return stop();if(T>=S.end-.01)T=0;$('play').textContent='Pause';let last=performance.now();
+ const go=n=>{T+=Math.max(0,n-last)/1000;last=n;if(T>=S.end){T=S.end;move();return stop()}move();timer=requestAnimationFrame(go)};timer=requestAnimationFrame(go)}
+$('who').onchange=e=>{me=D.players.find(p=>p.id==e.target.value);if(!of(me.id,dr).length)dr=D.drills.find(k=>of(me.id,k).length);pick()};
+$('route').onclick=e=>{const k=e.target.dataset.k;if(k){dr=k;pick()}};
+$('rep').onchange=e=>{rep=of(me.id,dr)[e.target.value];pick(1)};
+$('play').onclick=play;$('t').oninput=e=>{stop();T=+e.target.value;move()};
+$('spd').onpointermove=e=>{if(timer||(e.pointerType=='mouse'&&!e.buttons))return;T=S.inv(e.offsetX);move()};
+$('spd').onpointerdown=e=>{stop();T=S.inv(e.offsetX);move()};
+pick();T=S.end*.5;move();
+const ro=new ResizeObserver(draw);ro.observe($('spd'));
+}</script></body></html>
