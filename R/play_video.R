@@ -100,7 +100,7 @@ route_panel <- function(p, tt, sideline, catch_t, size = 17) {
     scale_colour_manual(values = PHASE_COL, guide = "none") + scale_linewidth_manual(values = c(`FALSE` = 2.6, `TRUE` = 1.6), guide = "none") +
     coord_equal(xlim = c(r$x0, r$x1), ylim = c(r$y0, r$y1), expand = FALSE) +
     labs(title = "Route Path", x = "Yards toward the sideline, from where he lined up", y = "Yards downfield") +
-    theme_paper(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d"))
+    theme_paper(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
 }
 
 #' Speed panel: break and exit shaded, speed so far coloured by phase, throw and catch marked, a line at now.
@@ -124,7 +124,7 @@ speed_panel <- function(p, tt, events, size = 17) {
     scale_y_continuous(breaks = seq(0, top, 2), limits = c(0, top), expand = c(0, 0)) +
     labs(title = "Speed Over the Play",
          x = "Seconds from the snap", y = "Speed (yd/s)") +
-    theme_paper(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d"))
+    theme_paper(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
 }
 
 # 16:9 layout (1920 x 1080, as BDB submission videos): title across the top; the clip at the left with speed over

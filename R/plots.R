@@ -1,4 +1,5 @@
 # The paper's figures. Each fig_ function takes tables the scripts wrote and returns a plot.
+if (!isTRUE(l10n_info()[["UTF-8"]])) for (l in c("en_US.UTF-8", "C.UTF-8")) if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) break   # labels use ² and ρ
 NAVY <- "#00205B"; BLUE <- "#2a6fdb"; SKY <- "#7FB5E6"; GRAY <- "#7C7E7F"; PALE <- "#c3c8cf"
 DRILL_NAME <- c(SPEED_OUT_ROUTE_LEFT = "Speed out", SLOT_SAIL_ROUTE_RIGHT = "Slot sail", POST_CORNER_ROUTE_RIGHT = "Post-corner")
 THIRDS <- c("Low Speed Control", "Middle", "High Speed Control")

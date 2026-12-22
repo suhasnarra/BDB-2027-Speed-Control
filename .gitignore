@@ -2,6 +2,7 @@ data/*
 !data/README.md
 output/
 *.mp4
+!figures/0_jsn_out_route.mp4
 *.mov
 .Rhistory
 .RData
