@@ -1,5 +1,4 @@
 # The paper's figures, numbered in the order they appear.
-if (!isTRUE(l10n_info()[["UTF-8"]])) for (l in c("en_US.UTF-8", "C.UTF-8")) if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) break   # labels use ² and ρ
 for (f in c("config.R", "combine_reps.R", "production.R", "speed_control.R", "plots.R")) source(here::here("R", f))
 NAMED <- c("Puka Nacua", "Rashee Rice", "Jayden Reed", "Jaxon Smith-Njigba", "Marvin Mims", "Quentin Johnston", "Jalin Hyatt", "Ryan Flournoy")
 

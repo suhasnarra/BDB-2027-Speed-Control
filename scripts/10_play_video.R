@@ -1,6 +1,7 @@
 # The play video (1920 x 1080): the broadcast clip of one play next to the receiver's route and speed from the tracking.
 #   Rscript scripts/10_play_video.R path/to/clip.mov      (needs ffmpeg)
-# Writes output/jsn_out_route.mp4. The clip is NFL footage and is not in this repo.
+# Writes output/jsn_out_route.mp4. The finished video is figures/0_jsn_out_route.mp4.
+# The play: https://youtu.be/CgCJ2nBAEaU?t=969
 for (f in c("config.R", "break_phases.R", "plots.R", "play_video.R")) source(here::here("R", f))
 
 PLAY <- list(game = 2026012501, play = 3958, id = 55884, season = 2025,
