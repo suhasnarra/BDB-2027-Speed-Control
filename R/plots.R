@@ -207,10 +207,9 @@ fig_play_comparison <- function(pc) {
     scale_y_continuous(limits = c(0, NA)) + labs(x = "Percent of the route completed", y = "Speed (yards per second)") +
     guides(colour = guide_legend(nrow = 1, override.aes = list(linewidth = 3.2))) + theme_paper() +
     theme(legend.key.width = unit(1.6, "cm"), legend.text = element_text(size = 12.5), legend.position = "top", legend.justification = "left")
-  ord <- function(x) { x <- round(x); paste0(x, ifelse(x %% 100 %in% 11:13, "th", c("th", "st", "nd", "rd", rep("th", 6))[x %% 10 + 1])) }
   t <- data.table(y = c(2.55, 1.2), v = c(pc$play_pct, pc$combine_pct) / 100,
                   label = c("NFC Championship\nOut Route", "JSN's Combine\nSpeed Out"),
-                  big = ord(c(pc$play_pct, pc$combine_pct)),
+                  big = sprintf("%.0f%%", c(pc$play_pct, pc$combine_pct)),
                   small = c(sprintf("vs %s completed\n%d NFL out routes", format(pc$n_routes, big.mark = ","), pc$season),
                             sprintf("vs all %d combine\nWRs on the drill", pc$n_receivers)))
   t[, `:=`(ink = ifelse(v > 0.62, "white", "#14213d"), ink2 = ifelse(v > 0.62, "#e3eefc", "#3d4450"))]
@@ -253,7 +252,7 @@ fig_redraft <- function(rb, k = 10) {
   t[, ink := ifelse(mag >= top / 2, "white", "#14213d")]
   blues <- scales::gradient_n_pal(c("#eef5fe", "#b6d5f8", "#6aabf1", "#2370cd", "#0f4a96"))   # over percentiles 0-100
   X <- c(name = 0.53, p1 = 2.72, p2 = 3.37, z1 = 4.14, z2 = 5.02)
-  hd <- CJ(panel = levels(t$panel), v = names(X), sorted = FALSE)[, `:=`(x = X[v], lab = c(name = "Player", p1 = "Pick", p2 = "Re-Draft", z1 = "Speed\nControl\nPercentile", z2 = "Production\nBeyond Exp.\nPercentile")[v])]
+  hd <- CJ(panel = levels(t$panel), v = names(X), sorted = FALSE)[, `:=`(x = X[v], lab = c(name = "Player", p1 = "Pick", p2 = "Redraft", z1 = "Speed\nControl\nPercentile", z2 = "Production\nBeyond Exp.\nPercentile")[v])]
   hd <- rbind(hd, data.table(panel = levels(t$panel), v = "s", x = 0, lab = c("Times\nEarlier", "Times\nLater")))[, panel := factor(panel, levels(t$panel))]
   num <- function(col) geom_text(data = t, aes(X[[col]], r, label = .data[[col]]), size = 4.4, colour = "#14213d", family = "Helvetica")
   pct <- function(col, v) list(
@@ -267,9 +266,9 @@ fig_redraft <- function(rb, k = 10) {
     num("p1") + num("p2") + pct("z1", "sc_pct") + pct("z2", "prod_pct") +
     geom_text(data = hd, aes(x, -0.05, label = lab, hjust = ifelse(v == "name", 0, 0.5)), size = 3.6, fontface = "bold", colour = NAVY, family = "Helvetica", lineheight = 0.9) +
     facet_wrap(~panel, nrow = 1) + scale_y_reverse(limits = c(k + 0.5, -0.6), expand = c(0, 0)) + scale_x_continuous(limits = c(-0.47, 5.45), expand = c(0, 0)) +
-    labs(title = "Speed Control Re-Draft: We Identify Several Well-Known Steals and Underperformers",
-         subtitle = sprintf("The 10 drafted WRs Speed Control moves furthest up and down for their pick, 2023-25 classes together.  +1 SD of Speed Control = re-drafted about %d%% earlier", round(100 * (1 - rb$m))),
-         caption = paste0(sprintf("Times Earlier / Later: actual pick ÷ Re-Draft pick, or the reverse (the change in log pick), so the same Speed Control moves every pick by the same factor.\nRe-Draft: actual pick × %.2f ^ (Speed Control z); 262+ = past the last pick. Speed Control is scored out of fold; its percentile is within class. Production beyond expectation:\nsnaps, targets per route and yards per route beyond what draft pick and class predict, as a percentile of the %d WRs in the model.", rb$m, rb$n), note)) +
+    labs(title = "Speed Control Redraft: We Identify Several Well-Known Steals and Underperformers",
+         subtitle = sprintf("The 10 drafted WRs Speed Control moves furthest up and down for their pick, 2023-25 classes together.  +1 SD of Speed Control = redrafted about %d%% earlier", round(100 * (1 - rb$m))),
+         caption = paste0(sprintf("Times Earlier / Later: actual pick ÷ Redraft pick, or the reverse (the change in log pick), so the same Speed Control moves every pick by the same factor.\nRedraft: actual pick × %.2f ^ (Speed Control z); 262+ = past the last pick. Speed Control is scored out of fold; its percentile is within class. Production beyond expectation:\nsnaps, targets per route and yards per route beyond what draft pick and class predict, as a percentile of the %d WRs in the model.", rb$m, rb$n), note)) +
     theme_paper() + theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), axis.text = element_blank(), axis.title = element_blank(),
                          strip.text = element_text(face = "bold", size = 18, hjust = 0.5, colour = NAVY, margin = margin(2, 0, 2, 0)), panel.spacing = unit(1.2, "lines"),
                          plot.title = element_text(hjust = 0.5, size = 20), plot.subtitle = element_text(hjust = 0.5), plot.caption = element_text(hjust = 0.5),

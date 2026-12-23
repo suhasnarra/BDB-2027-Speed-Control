@@ -28,7 +28,7 @@ scripts/                    the analysis, run in order
   03_choose_drills_pcs.R      choose drills and components
   04_cross_validate.R         validate the component choice
   05_score_receivers.R        score every receiver out of sample
-  06_compare_to_draft.R       compare with draft position, re-draft
+  06_compare_to_draft.R       compare with draft position, redraft
   07_game_transfer.R          compare with NFL routes
   08_figures.R                draw the figures
   09_viewer.R                 build the interactive tool
