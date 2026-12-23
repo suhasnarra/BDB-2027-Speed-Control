@@ -34,7 +34,7 @@ scripts/                    the analysis, run in order
   09_viewer.R                 build the interactive tool
   10_play_video.R             build the play video (needs the broadcast clip)
   viewer_template.html        page layout of the interactive tool
-figures/                    play video and figures, in the order of the write-up
+figures/                    play video and figures, in the order of the write-up, and the thumbnail
 docs/                       the interactive tool, served by GitHub Pages
 data/                       competition data (not included)
 ```
@@ -44,7 +44,7 @@ data/                       competition data (not included)
 Put the competition files in `data/` (see [data/README.md](data/README.md)), then from the repo root:
 
 ```r
-install.packages(c("data.table", "dplyr", "ggplot2", "ggrepel", "here", "jsonlite", "patchwork", "ragg", "scales", "zoo"))
+install.packages(c("data.table", "dplyr", "ggplot2", "ggrepel", "here", "jsonlite", "patchwork", "ragg", "scales", "systemfonts", "zoo"))
 for (f in list.files("scripts", "^0.*R$", full.names = TRUE)) system2("Rscript", f)
 ```
 

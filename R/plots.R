@@ -274,3 +274,38 @@ fig_redraft <- function(rb, k = 10) {
                          plot.title = element_text(hjust = 0.5, size = 20), plot.subtitle = element_text(hjust = 0.5), plot.caption = element_text(hjust = 0.5),
                          plot.margin = margin(8, 8, 6, 8))
 }
+
+#' Font for one weight of the thumbnail's typeface: Avenir Next Condensed (macOS), or Helvetica where it is not installed.
+thumb_font <- function(style) {
+  f <- systemfonts::system_fonts()
+  f <- f[f$family == "Avenir Next Condensed" & f$style == style, ]
+  if (!nrow(f)) return("Helvetica")
+  name <- paste("Thumb", style)
+  if (!name %in% systemfonts::registry_fonts()$family) systemfonts::register_font(name, plain = list(f$path[1], f$index[1]))
+  name
+}
+
+#' Submission thumbnail: the slot sail reps of a low and a high Speed Control receiver, side by side.
+#' show = c(left name, right name). Positions are on a 560 x 280 grid from the top left; save_figure's dpi sets the resolution.
+fig_thumbnail <- function(S, d_prod, show, w = 560, h = 280, dpi = 100) {
+  YD <- 6.3; BASE <- 206; BAR <- 212   # grid units per yard, the line where the routes start, top of the title bar
+  f <- merge(S$facts, d_prod[, .(nfl_id, name, pick, yards)], by = "nfl_id"); setorder(f, nfl_id, attempt)
+  p <- f[match(show, name)][, `:=`(side = c(w / 2 - 15, w - 15), line = c("#8a94a6", "#4da3ff"), ink = c(NAVY, "white"))]   # side = the sideline
+  r <- merge(S$frames[, .(rep_id, tc, x, depth)], p[, .(rep_id, side, line)], by = "rep_id"); setorder(r, side, tc)
+  r[, `:=`(px = side - x * YD, py = BASE - depth * YD)]
+  at <- r[, .SD[which.min(abs(tc))], by = side]
+  txt <- function(x, y, label, px, style, colour, hjust = 0) annotate("text", x = x, y = y, label = label, size = px * 72 / dpi / .pt, family = thumb_font(style), colour = colour, hjust = hjust, vjust = 0)
+  box <- function(x1, x2, y1, y2, fill) annotate("rect", xmin = x1, xmax = x2, ymin = y1, ymax = y2, fill = fill)
+  px_lwd <- function(px) px * 96 / dpi / .pt * 72.27 / 96   # grid units to ggplot linewidth
+  ggplot(r, aes(px, py)) + box(0, w / 2, 0, h, "#e9edf3") + box(w / 2, w, 0, h, NAVY) +
+    box(p$side[1], w / 2, 0, BAR, "#aeb7c6") + box(p$side[2], w, 0, BAR, "white") +
+    geom_path(aes(group = side, colour = I(line)), linewidth = px_lwd(6.5), lineend = "round", linejoin = "round") +
+    geom_point(data = at, aes(colour = I(line)), shape = 21, fill = "white", size = 3, stroke = 1.3) +
+    txt(p$side - 250, 31, sprintf("PICK %d", p$pick), 30, "Heavy", p$ink) +
+    txt(p$side - 250, 49, toupper(p$name), 13.5, "Bold", p$ink) +
+    txt(p$side - 250, 65, paste(format(p$yards, big.mark = ",", trim = TRUE), "yards"), 13.5, "Medium", p$ink) +
+    box(0, w, BAR, h, "#071530") + txt(w / 2, 247, "NO DBs, NO PROBLEM", 38, "Heavy", "white", 0.5) +
+    txt(w / 2, 268.5, "The Sideline Still Covers Combine Receivers", 16.5, "Demi Bold", "#bcd3f2", 0.5) +
+    scale_x_continuous(limits = c(0, w), expand = c(0, 0)) + scale_y_reverse(limits = c(h, 0), expand = c(0, 0)) +
+    theme_void() + theme(plot.margin = margin(0, 0, 0, 0))
+}
