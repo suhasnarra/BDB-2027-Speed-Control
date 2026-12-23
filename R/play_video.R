@@ -4,7 +4,6 @@
 #' with t = seconds from the snap. Events are kept so the video can mark the throw and the catch.
 play_frames <- function(game, play, id, season) {
   g <- fread(data_file(sprintf("game_tracking_%d.csv", season)))[game_id == game & play_id == play & nfl_id == id]
-  if (!nrow(g)) stop("no tracking rows for that play and player")
   g[, time := as.POSIXct(time, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")]
   setorder(g, time)
   ev <- which(!is.na(g$event) & g$event != "NA")

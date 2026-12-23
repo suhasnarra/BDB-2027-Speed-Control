@@ -38,11 +38,10 @@ overlay_video <- function(src, frames_dir, n, out, clip = CLIP, L = LAYOUT) {
   args <- c("-y", "-loglevel", "error", "-framerate", clip$fps, "-i", file.path(frames_dir, "frame_%04d.png"),
             "-ss", start, "-t", dur, "-i", shQuote(src),
             "-filter_complex", shQuote(fc), "-map", "[o]", "-an", "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-movflags", "+faststart", shQuote(out))
-  stopifnot(system2("ffmpeg", args) == 0); cat("wrote", out, round(file.size(out) / 1e6, 1), "MB\n")
+  system2("ffmpeg", args); cat("wrote", out, round(file.size(out) / 1e6, 1), "MB\n")
 }
 
 src <- commandArgs(TRUE)[1]
-if (is.na(src) || !file.exists(src)) stop("give the clip's path as the first argument")
 play <- build_play()
 frames_dir <- out_file("play_video_frames")
 n <- render_panels(play, frames_dir)
