@@ -9,6 +9,11 @@ header{background:var(--navy);color:#fff}
 .in{max-width:1240px;margin:0 auto;padding:16px 20px}
 h1{font-size:30px;line-height:1.1;margin:0}
 header p{margin:4px 0 0;color:#d5dfef}
+.id{display:flex;align-items:center;gap:14px}
+.id img{display:block;object-fit:contain;flex:none}
+.id img[hidden]{display:none}
+#logo{width:60px;height:60px;padding:6px;background:#fff;border-radius:8px}
+#head{width:100px;height:72px;object-position:50% 100%}
 .ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:14px}
 .ctl label,.f{font-size:13px;color:#d5dfef;display:grid;gap:4px}
 select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #9fb3d1;background:#fff;color:var(--ink);padding:0 12px;cursor:pointer}
@@ -36,9 +41,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
 #read{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 28px;font-size:15px;color:var(--mut)}
 #read b{color:var(--ink);font-variant-numeric:tabular-nums}
 .how{color:var(--mut);font-size:13px;max-width:80ch}
-@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr);gap:8px}svg{height:240px}h1{font-size:25px}.in{padding-inline:16px}}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr);gap:8px}svg{height:240px}h1{font-size:25px}.in{padding-inline:16px}.id{flex-wrap:wrap}.id div{flex-basis:100%}}
 </style></head><body>
-<header><div class="in"><h1 id="ttl">Route and Speed Control</h1><p id="sub"></p>
+<header><div class="in"><div class="id"><img id="logo" alt="" hidden><img id="head" alt="" hidden><div><h1 id="ttl">Route and Speed Control</h1><p id="sub"></p></div></div>
 <div class="ctl"><label>Receiver<select id="who"></select></label>
 <div class="f">Route<span class="seg" id="route" role="group" aria-label="Route"></span></div>
 <label id="repw">Rep<select id="rep"></select></label></div></div></header>
@@ -47,7 +52,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
 <div class="two"><section><h2>Route path</h2><svg id="path" role="img" aria-label="Route path"></svg></section>
 <section><h2>Speed over the rep</h2><svg id="spd" role="img" aria-label="Speed over the rep"></svg></section></div>
 <p id="balln"></p><p id="note"></p>
-<p class="how">* Drawn at the strength of the top 10% of receivers on this route.</p>
+<p class="how">* Drawn at the strength of the top 10% of receivers on this route.<br>Logo: the team that drafted him.</p>
 </main>
 <div class="bar"><div class="in"><button id="play">Play</button><input type="range" id="t" min="0" max="1" step="0.01" value="0" aria-label="Time in the rep"><div id="read"></div></div></div>
 <script>{
@@ -98,10 +103,13 @@ function move(){T=Math.min(T,S.end);const u=T/S.end,p=S.px(u),s=at(rep.s,u),g=at
  d.setAttribute('cx',x);d.setAttribute('cy',S.sy(s));q.setAttribute('cx',x);q.setAttribute('cy',S.sy(g));b.querySelector('.now').setAttribute('d',`M${x} ${S.box[0]}V${S.box[1]}`);
  $('t').value=T;$('t').setAttribute('aria-valuetext',T.toFixed(1)+' seconds');const k=s-g;
  $('read').innerHTML=`<span><b>${T.toFixed(1)} s</b></span>`+(rep.cut?`<span>Phase <b>${PH[f]}</b></span>`:'')+`<span>Speed <b>${s.toFixed(1)} yd/s</b></span><span>Best Speed Control <b>${g.toFixed(1)} yd/s</b></span><span><b>${Math.abs(k).toFixed(1)} yd/s ${k>=0?'faster':'slower'}</b> than best Speed Control</span><span>To the sideline <b>${side(u)}</b></span>`}
+// a picture, or nothing where there is none (undrafted receivers have no logo)
+const pic=(id,src,alt)=>{const e=$(id);e.hidden=!src;e.alt=src?alt:'';if(src)e.src=src;else e.removeAttribute('src')};
 function pick(keep){stop();for(const b of $('route').children){b.disabled=!of(me.id,b.dataset.k).length;b.setAttribute('aria-pressed',b.dataset.k==dr)}
  const R=of(me.id,dr);if(!keep)rep=R.find(r=>r.cut)||R[0];
  $('rep').innerHTML=R.map((r,i)=>`<option value="${i}">${i+1} of ${R.length}</option>`).join('');$('rep').value=R.indexOf(rep);$('repw').style.display=R.length>1?'':'none';
  prof=D.profiles.find(p=>p.drill==dr&&p.year==me.year).target;$('who').value=me.id;
+ pic('logo',D.logos[me.logo],'Logo of the team that drafted '+me.name);pic('head',D.heads[me.id],me.name);
  $('ttl').textContent=me.name+', '+NAME[dr].toLowerCase();
  $('sub').textContent=`${me.year} class, ${me.pick==262?'undrafted':'pick '+me.pick}. Speed Control on this route ${sd(me[dr])}, overall ${sd(me.speed_control)} (scored without him).`;
  $('note').textContent=rep.cut?(dr=='corner'?'On the post-corner, the break is the corner cut. The post move before it is part of the stem.':''):'The cut finder found no clean break in this rep, so its path is not split into phases.';
