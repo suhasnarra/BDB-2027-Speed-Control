@@ -6,7 +6,7 @@ Suhas Narra and Max Basurto. NFL Big Data Bowl 2027.
 
 Speed Control scores a wide receiver's speed through three out-breaking Combine routes: the speed out, post-corner and slot sail. Each route is turned into a speed curve, functional PCA finds the main ways those curves differ, and the pattern that best tracks NFL production on each route goes into the score. The score is tested out of sample against production beyond draft position, and on the same receivers' NFL routes.
 
-**Interactive tool:** https://suhasnarra.github.io/BDB-2027-Speed-Control-Final/
+**Interactive tool:** https://suhasnarra.github.io/BDB-2027-Speed-Control/
 
 ## Structure
 
