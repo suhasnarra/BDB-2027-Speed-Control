@@ -16,5 +16,5 @@ save_figure(fig_game_transfer(fread(out_file("game_transfer.csv"))), "4_game_tra
 save_figure(fig_play_comparison(readRDS(out_file("play_comparison.rds")), d[name == "Jaxon Smith-Njigba", nfl_id]), "5_combine_to_game", 12.5, 6.6)
 save_figure(fig_leaderboard(d), "6_leaderboard", 9.6, 5.35)
 save_figure(fig_payoff(d, NAMED), "7_production", 11.5, 6.2)
-save_figure(fig_redraft(redraft), "8_redraft", 12.8, 7.2, dpi = 150)
+save_figure(fig_redraft(redraft), "8_redraft", 12.8, 7.2)
 save_figure(fig_thumbnail(sail, d, c("Quentin Johnston", "Puka Nacua")), "thumbnail", 5.6, 2.8, dpi = 400)   # 2240 x 1120 px
