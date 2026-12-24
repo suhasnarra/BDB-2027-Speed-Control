@@ -20,6 +20,7 @@ R/                          functions
   game_routes.R               NFL routes scored with the Combine components
   redraft.R                   Speed Control as draft value
   break_phases.R              stem, break and exit of a route
+  player_art.R                player headshots and draft-team logos
   plots.R                     figures
   play_video.R                frames of the play video
 scripts/                    the analysis, run in order
@@ -44,8 +45,8 @@ data/                       competition data (not included)
 Put the competition files in `data/` (see [data/README.md](data/README.md)), then from the repo root:
 
 ```r
-install.packages(c("data.table", "dplyr", "ggplot2", "ggrepel", "here", "jsonlite", "patchwork", "ragg", "scales", "systemfonts", "zoo"))
+install.packages(c("data.table", "dplyr", "ggplot2", "ggrepel", "here", "jsonlite", "magick", "patchwork", "ragg", "scales", "systemfonts", "zoo"))
 for (f in list.files("scripts", "^0.*R$", full.names = TRUE)) system2("Rscript", f)
 ```
 
-Results are written to `output/`.
+Results are written to `output/`. Headshots and team logos are downloaded from NFL.com and ESPN through [nflverse](https://github.com/nflverse).

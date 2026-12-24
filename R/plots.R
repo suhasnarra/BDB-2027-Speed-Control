@@ -33,22 +33,29 @@ fig_best_speed_control <- function(curves) {
 }
 
 #' Left: share of receivers who beat their draft expectation, by third of Speed Control. Right: every receiver.
-#' label = receivers to name.
+#' label = receivers to name, each with his draft team's logo.
+# Where those labels sit (left end, in data units), placed by hand clear of the points.
+PAYOFF_SPOTS <- data.table(name = c("Puka Nacua", "Rashee Rice", "Jayden Reed", "Jaxon Smith-Njigba", "Marvin Mims", "Quentin Johnston", "Jalin Hyatt", "Ryan Flournoy", "Arian Smith"),
+                           lx = c(1.0, 0.15, 1.1, -1.65, 1.2, -1.95, 0.15, 2.05, -1.95), ly = c(4.55, 3.2, 2.1, 2.4, -1.25, -2.0, -2.0, 3.0, 0.5))
 fig_payoff <- function(d, label) {
   d <- copy(d)[, third := thirds(held_out)]
   rho_cv <- cor(d$held_out, d$production_adj, method = "spearman")
   lab <- d[name %in% label | held_out == min(held_out)]   # named stars + the lowest Speed Control
+  lab <- merge(merge(lab, PAYOFF_SPOTS, by = "name"), player_art(lab$nfl_id), by = "nfl_id")
   s <- d[, .(n = .N, k = sum(production_adj > 0)), by = third][, `:=`(p = 100 * k / n)]
   a <- ggplot(s, aes(third, p, fill = third)) + geom_col(width = 0.7) + geom_text(aes(label = sprintf("%.0f%%", p)), vjust = -0.4, size = 6, fontface = "bold", colour = NAVY) +
     geom_text(aes(y = 3, label = sprintf("%d of %d", k, n), colour = third), size = 3.5) + scale_colour_manual(values = c(`Low Speed Control` = "#14213d", Middle = "#14213d", `High Speed Control` = "white"), guide = "none") +
     scale_fill_manual(values = THIRD_COL, guide = "none") + scale_y_continuous(limits = c(0, 100)) + labs(x = NULL, y = "Receivers above expectation (%)", subtitle = "Share who beat expectation") + theme_paper()
   b <- ggplot(d, aes(held_out, production_adj)) + geom_hline(yintercept = 0, colour = GRAY) + geom_smooth(method = "lm", formula = y ~ x, colour = NAVY, fill = "#dfe9f6", linewidth = 1) +
-    geom_point(aes(fill = third), shape = 21, colour = "white", size = 2.8) + ggrepel::geom_text_repel(data = lab, aes(label = name), size = 3.4, min.segment.length = 0, seed = 1, box.padding = 0.5,
-      bg.colour = "white", bg.r = 0.18, nudge_y = ifelse(lab$held_out == max(d$held_out), 0.7, ifelse(lab$held_out == min(d$held_out), -0.6, 0))) +
+    geom_segment(data = lab, aes(xend = lx + 0.16, yend = ly), colour = "#5b6068", linewidth = 0.4) +
+    geom_point(aes(fill = third), shape = 21, colour = "white", size = 2.8) + geom_point(data = lab, aes(fill = third), shape = 21, colour = "#14213d", stroke = 0.9, size = 2.8) +
+    geom_label(data = lab, aes(lx + 0.4, ly, label = name), hjust = 0, size = 3.4, fontface = "bold", colour = "#14213d", fill = "white", linewidth = 0, label.padding = unit(0.08, "lines")) +
+    geom_point(data = lab, aes(lx + 0.16, ly), size = 13, colour = "white") + geom_art(aes(lx + 0.16, ly, image = logo), lab, box_w = 0.36, box_h = 0.36) +
+    coord_cartesian(xlim = c(-2, 3.25), ylim = c(-2.3, 5)) +
     scale_fill_manual(values = THIRD_COL, guide = "none") + labs(x = "Speed Control score (held out)", y = "Production beyond expectation (SD)", subtitle = sprintf("Every receiver (rank correlation %.2f)", rho_cv)) + theme_paper()
-  a + b + plot_layout(widths = c(1, 1.5)) + plot_annotation(title = "Speed Control and NFL Production",
+  a + b + plot_layout(widths = c(1, 1.8)) + plot_annotation(title = "Speed Control and NFL Production",
     subtitle = sprintf("Production: snaps, targets per route and yards per route beyond what draft pick and class predict\nSpeed Control groups: all %d receivers split into equal thirds by their held-out Speed Control score (scored without seeing the receiver)", nrow(d)),
-    theme = theme_paper())
+    caption = LOGO_NOTE, theme = theme_paper())
 }
 
 #' Every slot sail rep, placed by yards from the sideline (x), yards downfield (depth) and seconds from the catch (tc).
@@ -65,6 +72,14 @@ sail_reps <- function(tracking, scores) {
   list(frames = d, facts = f, n_tracked = nrow(ct))
 }
 
+#' Header above each receiver's panels in fig_sail: draft-team logo, headshot, then his facts (L, named by panel).
+sail_header <- function(ids, L) {
+  h <- merge(data.table(nfl_id = ids, panel = factor(L, L)), player_art(ids), by = "nfl_id")
+  ggplot(h) + geom_text(aes(0.44, 0.5, label = panel), hjust = 0, size = 3.9, fontface = "bold", lineheight = 1.05, colour = "#14213d", family = "Helvetica") +
+    geom_art(aes(0.17, 0, image = head), h, box_w = 0.9, box_h = 0.72, hjust = 0, vjust = 0) + geom_art(aes(0.07, 0.5, image = logo), h, box_w = 0.52, box_h = 0.55) +
+    facet_wrap(~panel) + coord_cartesian(xlim = c(0, 1), ylim = c(0, 1), expand = FALSE, clip = "off") + theme_void() + theme(strip.text = element_blank())
+}
+
 #' Slot sail of a low and a high Speed Control receiver: path above, speed below, the rest of his third behind.
 #' show = c(low name, high name); each must be in that third.
 SAIL_KEY <- c(`Before the catch` = NAVY, `After the catch` = BLUE, `Other receivers in his third` = PALE)
@@ -72,7 +87,7 @@ fig_sail <- function(S, d_prod, show) {
   f <- merge(S$facts, d_prod[, .(nfl_id, name)], by = "nfl_id"); setorder(f, nfl_id, attempt)
   pick1 <- f[match(show, name)]
   pr <- d_prod[match(pick1$nfl_id, nfl_id)]
-  L <- setNames(sprintf("%s · %s\nPick %d · %s NFL yards", show, pick1$third, pr$pick, format(pr$yards, big.mark = ",", trim = TRUE)), as.character(pick1$third))
+  L <- setNames(sprintf("%s\n%s\nPick %d · %s NFL yards", show, pick1$third, pr$pick, format(pr$yards, big.mark = ",", trim = TRUE)), as.character(pick1$third))
   f <- f[third != "Middle"]; d <- S$frames[third != "Middle"][, shown := rep_id %in% pick1$rep_id]
   d[, panel := factor(L[as.character(third)], L)]; setorder(d, rep_id, tc)
   e <- d[shown == TRUE]; at <- e[, .SD[which.min(abs(tc))], by = panel]; end <- merge(e[, .SD[.N], by = panel], f[, .(rep_id, up)], by = "rep_id")
@@ -86,37 +101,40 @@ fig_sail <- function(S, d_prod, show) {
     geom_rect(data = data.table(k = factor(names(SAIL_KEY), names(SAIL_KEY))), aes(xmin = 10, xmax = 11, ymin = -60, ymax = -59, fill = k), inherit.aes = FALSE) +
     scale_fill_manual(values = SAIL_KEY, name = NULL) +
     facet_wrap(~panel) + scale_x_reverse(limits = c(24.5, -1.6), breaks = c(20, 15, 10, 5, 0)) + coord_equal(ylim = c(0, 34)) + labs(x = "Yards from the sideline", y = "Yards downfield") + theme_paper() +
-    theme(legend.position = "top", legend.justification = "left", legend.text = element_text(size = 12), legend.key.size = unit(0.5, "cm"), legend.margin = margin(0, 0, 8, 0))
+    theme(strip.text = element_blank(), legend.position = "top", legend.justification = "left", legend.text = element_text(size = 12), legend.key.size = unit(0.5, "cm"), legend.margin = margin(0, 0, 8, 0))
   b <- ggplot(mapping = aes(tc, s)) + geom_vline(xintercept = 0, colour = GRAY) + geom_path(data = d[shown == FALSE], aes(group = rep_id), colour = PALE, linewidth = 0.5, alpha = 0.7) +
     geom_path(data = e[tc <= 0], colour = NAVY, linewidth = 1.8, lineend = "round") + geom_path(data = e[tc >= 0], colour = BLUE, linewidth = 1.8, lineend = "round") +
     geom_point(data = at, shape = 21, size = 4, fill = "white", colour = NAVY, stroke = 1.5) + facet_wrap(~panel) + coord_cartesian(xlim = c(-5.6, 2.3), ylim = c(0, 10)) + scale_x_continuous(breaks = -5:2) +
     labs(x = "Seconds from the catch", y = "Speed (yards per second)") + theme_paper() + theme(strip.text = element_blank())
-  a / b + plot_layout(heights = c(2.3, 1)) + plot_annotation(title = "Combine Slot Sail: Low vs High Speed Control", theme = theme_paper(),
+  body <- sail_header(pick1$nfl_id, L) / a / b + plot_layout(heights = c(0.32, 2.3, 1), guides = "collect") & theme(legend.position = "top", legend.justification = "left")
+  body + plot_annotation(title = "Combine Slot Sail: Low vs High Speed Control", theme = theme_paper(),
     subtitle = sprintf("Left: %s's rep with the rest of the low Speed Control third. Right: %s's rep with the high third.", show[1], show[2]),
-    caption = "Catch points are estimated: the ball is tracked only in 2025. NFL yards are 2023-25.")
+    caption = paste("Catch points are estimated: the ball is tracked only in 2025. NFL yards are 2023-25.", LOGO_NOTE))
 }
 
 #' The top receivers by held-out Speed Control, with their production beyond draft expectation.
 fig_leaderboard <- function(d, top = 10) {
   n_all <- nrow(d)
-  b <- copy(d)[, pct := percentile(sc)][order(-sc)][1:top][, rk := .I][, y := top + 1 - rk]
+  b <- copy(d)[, pct := percentile(sc)][order(-sc)][1:top][, y := top + 1 - .I]
   b[, draft := ifelse(is.na(draft_round), "Undrafted", sprintf("Rd %d, #%d", draft_round, pick))]
   b[, has_prod := routes >= MIN_ROUTES]
-  X <- list(rank = 0.2, name = 0.55, cls = 2.4, draft = 3.15, pct = 4.65, z = 5.45, prod = 7.45)
-  XR <- 10.3   # right edge: the "under 20 NFL routes" note ends about X$prod + 2.65
+  b <- merge(b, player_art(b$nfl_id), by = "nfl_id")
+  X <- list(head = 0.36, name = 0.76, cls = 2.61, logo = 3.33, draft = 3.86, pct = 5.36, z = 6.16, prod = 8.16)
+  XR <- 11.01   # right edge: the "under 20 NFL routes" note ends about X$prod + 2.65
   BW <- 1.6
-  hdr <- data.table(x = c(X$rank, X$name, X$cls, X$draft, X$pct, X$z, X$prod + 0.95),
-                    lab = c("#", "Receiver", "Class", "Draft", "Speed Control\npercentile", "Speed Control (SD)", "Production vs expected (SD)"),
-                    hj = c(0, 0, 0, 0, 0.5, 0, 0.5))
+  hdr <- data.table(x = c(X$name, X$cls, X$draft, X$pct, X$z, X$prod + 0.95),
+                    lab = c("Receiver", "Class", "Draft", "Speed Control\npercentile", "Speed Control (SD)", "Production vs expected (SD)"),
+                    hj = c(0, 0, 0, 0.5, 0, 0.5))
   pc <- function(v) pmax(-1.2, pmin(1.2, v))
   txt <- function(...) geom_text(..., family = "Helvetica")
   ggplot(b) +
-    geom_rect(data = b[rk %% 2 == 1], aes(xmin = 0, xmax = XR, ymin = y - 0.5, ymax = y + 0.5), fill = "#f5f7fa") +
-    txt(aes(X$rank, y, label = rk), hjust = 0, size = 3.6, colour = "#5b6068") +
+    annotate("segment", x = 0, xend = XR, y = seq_len(top) - 0.5, yend = seq_len(top) - 0.5, colour = "#d5d9df", linewidth = 0.4) +
+    annotate("segment", x = 0, xend = XR, y = top + 0.5, yend = top + 0.5, colour = "#14213d", linewidth = 0.9) +
+    geom_art(aes(X$head, y - 0.5, image = head), b, box_w = 0.55, box_h = 0.35, vjust = 0) + geom_art(aes(X$logo, y, image = logo), b, box_w = 0.36, box_h = 0.29) +
     txt(aes(X$name, y, label = name, size = I(ifelse(nchar(name) > 18, 3.3, 3.9))), hjust = 0, fontface = "bold", colour = "#14213d") +
     txt(aes(X$cls, y, label = draft_year), hjust = 0, size = 3.5, colour = "#3d4450") +
     txt(aes(X$draft, y, label = draft), hjust = 0, size = 3.5, colour = "#3d4450") +
-    geom_tile(aes(X$pct, y, width = 0.85, height = 0.74), fill = NAVY) +
+    geom_tile(aes(X$pct, y, width = 0.85, height = 1), fill = NAVY, colour = "white") +
     txt(aes(X$pct, y, label = round(pct)), size = 4.2, fontface = "bold", colour = "white") +
     geom_rect(aes(xmin = X$z, xmax = X$z + BW, ymin = y - 0.16, ymax = y + 0.16), fill = "#eef0f3") +
     annotate("segment", x = X$z + BW / 2, xend = X$z + BW / 2, y = 0.55, yend = top + 0.45, colour = "#b9c0c9", linewidth = 0.4) +
@@ -131,7 +149,7 @@ fig_leaderboard <- function(d, top = 10) {
     scale_x_continuous(limits = c(0, XR), expand = c(0, 0)) + scale_y_continuous(limits = c(0.4, top + 1.4), expand = c(0, 0)) +
     labs(title = "Speed Control Leaderboard",
          subtitle = sprintf("Held-out Speed Control score in SDs from his draft-class mean, and its percentile among all WRs. Top %d of %d, 2023-25.", top, n_all),
-         caption = sprintf("Held out: each receiver is scored by a model fit without him. Production vs expected: snaps, targets per route and\nyards per route beyond what draft pick and class predict. Shown for WRs with %d+ NFL routes.", MIN_ROUTES),
+         caption = sprintf("Held out: each receiver is scored by a model fit without him. Production vs expected: snaps, targets per route and\nyards per route beyond what draft pick and class predict. Shown for WRs with %d+ NFL routes. %s\nBar lengths are capped at 2.5 SD (Speed Control) and 1.2 SD (production); the numbers are not.", MIN_ROUTES, LOGO_NOTE),
          x = NULL, y = NULL) +
     theme_paper(11) + theme(panel.grid.major = element_blank(), axis.text = element_blank())
 }
@@ -197,8 +215,9 @@ fig_draft_vs_speed_control <- function(r2) {
     theme_paper() + theme(panel.grid.major = element_blank(), axis.text = element_blank(), axis.title = element_blank())
 }
 
-#' One game route next to the same receiver's combine drill and the best Speed Control curve.
-fig_play_comparison <- function(pc) {
+#' One game route next to the same receiver's combine drill and the best Speed Control curve,
+#' with his headshot and draft-team logo either side of the title.
+fig_play_comparison <- function(pc, id) {
   key <- c(game = "NFC Championship out route", combine = "His combine rep", best = "Best Speed Control")
   col <- setNames(c(BLUE, GRAY, NAVY), key); lw <- setNames(c(1.7, 1.2, 1.2), key)
   d <- copy(pc$curves)[, series := factor(key[series], key)]; 
@@ -223,11 +242,15 @@ fig_play_comparison <- function(pc) {
     scale_fill_gradientn(colours = c("#eef5fe", "#b6d5f8", "#6aabf1", "#2370cd", "#0f4a96"), limits = c(0, 1), guide = "none") +
     scale_x_continuous(limits = c(-0.64, 1.5), expand = c(0, 0)) + scale_y_continuous(limits = c(0.5, 4.25), expand = c(0, 0)) +
     theme_void(base_family = "Helvetica")
-  (a | tb) + plot_layout(widths = c(2, 1.15)) +
+  p <- (a | tb) + plot_layout(widths = c(2, 1.15)) +
     plot_annotation(title = "Jaxon Smith-Njigba: From the Combine to the NFC Championship",
       subtitle = "His 14-yard out on 2nd & 10 with 3:05 left against the Rams, next to his combine speed out and the best Speed Control pattern",
       caption = "Game speed from snap to catch, scored on the speed out pattern and compared with other 2025 out routes on completed passes.",
       theme = theme_paper())
+  art <- player_art(id)
+  corner <- function(file, w, h) ggplot() + geom_art(aes(0.5, 0.5, image = file), data.table(file), box_w = w, box_h = h) + coord_cartesian(xlim = c(0, 1), ylim = c(0, 1), expand = FALSE) + theme_void()
+  wrap_elements(full = patchworkGrob(p)) + inset_element(corner(art$head, 1.1, 0.78), 0.01, 0.84, 0.12, 0.995, align_to = "full") +
+    inset_element(corner(art$logo, 0.95, 0.75), 0.905, 0.84, 0.995, 0.995, align_to = "full")
 }
 
 #' The drafted receivers Speed Control moves furthest up and down.
@@ -238,10 +261,10 @@ fig_redraft <- function(rb, k = 10) {
     x[seq_len(min(k, .N))][, `:=`(r = .I, panel = if (up) "Predicted Gems" else "Predicted Overvaluations")]
   }
   t <- rbind(pick_side(TRUE), pick_side(FALSE))[, panel := factor(panel, c("Predicted Gems", "Predicted Overvaluations"))]
-  ord <- function(v) { v <- pmin(99, pmax(1, round(v))); paste0(v, ifelse(v %% 100 %in% 11:13, "th", c("th", "st", "nd", "rd", rep("th", 6))[v %% 10 + 1])) }
+  pct_lab <- function(v) sprintf("%.0f%%", pmin(99, pmax(1, round(v))))
   t[, `:=`(spots = sprintf("%s %.1f\u00D7", ifelse(log_change > 0, "\u25B2", "\u25BC"), exp(abs(log_change))), mag = abs(log_change),
            cls = sprintf("%d class", draft_year), p1 = sprintf("#%d", pick),
-           p2 = ifelse(redraft_pick > 262, "#262+", sprintf("#%d", round(redraft_pick))), z1 = ord(sc_pct), z2 = ord(prod_pct))]
+           p2 = ifelse(redraft_pick > 262, "#262+", sprintf("#%d", round(redraft_pick))), z1 = pct_lab(sc_pct), z2 = pct_lab(prod_pct))]
   # * = no regular-season routes, so production rests on the shrinkage prior; the footnote gives their snaps
   none <- t[routes == 0][order(snaps)]
   t[routes == 0, name := paste0(name, "*")]
@@ -251,24 +274,27 @@ fig_redraft <- function(rb, k = 10) {
                                scales::col_numeric(c("#f6c9c4", "#a8302a"), c(0, top))(mag))]
   t[, ink := ifelse(mag >= top / 2, "white", "#14213d")]
   blues <- scales::gradient_n_pal(c("#eef5fe", "#b6d5f8", "#6aabf1", "#2370cd", "#0f4a96"))   # over percentiles 0-100
-  X <- c(name = 0.53, p1 = 2.72, p2 = 3.37, z1 = 4.14, z2 = 5.02)
+  t <- merge(t, player_art(t$nfl_id), by = "nfl_id")
+  X <- c(name = 1.23, p1 = 3.84, p2 = 4.49, z1 = 5.26, z2 = 6.14); XR <- 6.59
   hd <- CJ(panel = levels(t$panel), v = names(X), sorted = FALSE)[, `:=`(x = X[v], lab = c(name = "Player", p1 = "Pick", p2 = "Redraft", z1 = "Speed\nControl\nPercentile", z2 = "Production\nBeyond Exp.\nPercentile")[v])]
   hd <- rbind(hd, data.table(panel = levels(t$panel), v = "s", x = 0, lab = c("Times\nEarlier", "Times\nLater")))[, panel := factor(panel, levels(t$panel))]
   num <- function(col) geom_text(data = t, aes(X[[col]], r, label = .data[[col]]), size = 4.4, colour = "#14213d", family = "Helvetica")
   pct <- function(col, v) list(
-    geom_tile(data = t, aes(X[[col]], r, fill = I(blues(.data[[v]] / 100))), width = 0.84, height = 0.86, colour = "white", linewidth = 1.2),
+    geom_tile(data = t, aes(X[[col]], r, fill = I(blues(.data[[v]] / 100))), width = 0.84, height = 1, colour = "white", linewidth = 1.2),
     geom_text(data = t, aes(X[[col]], r, label = .data[[col]], colour = I(ifelse(.data[[v]] >= 55, "white", "#14213d"))), size = 4.8, fontface = "bold", family = "Helvetica"))
   ggplot(t) +
-    geom_tile(aes(0, r, fill = I(fill)), width = 0.9, height = 0.86, colour = "white", linewidth = 1.2) +
+    geom_tile(aes(0, r, fill = I(fill)), width = 0.9, height = 1, colour = "white", linewidth = 1.2) +
     geom_text(aes(0, r, label = spots, colour = I(ink)), size = 5, fontface = "bold", family = "Helvetica") +
-    geom_text(aes(X[["name"]], r - 0.13, label = name), hjust = 0, size = 4.2, fontface = "bold", colour = "#14213d", family = "Helvetica") +
+    annotate("segment", x = -0.45, xend = XR, y = seq_len(k) + 0.5, yend = seq_len(k) + 0.5, colour = "#d5d9df", linewidth = 0.4) +
+    geom_art(aes(0.83, r + 0.5, image = head), t, box_w = 0.62, box_h = 0.46, vjust = 0) + geom_art(aes(3.35, r, image = logo), t, box_w = 0.38, box_h = 0.33) +
+    geom_text(aes(X[["name"]], r - 0.13, label = name, size = I(ifelse(nchar(name) > 18, 3.5, 4.2))), hjust = 0, fontface = "bold", colour = "#14213d", family = "Helvetica") +
     geom_text(aes(X[["name"]], r + 0.24, label = cls), hjust = 0, size = 3.2, colour = "#5b6068", family = "Helvetica") +
-    num("p1") + num("p2") + pct("z1", "sc_pct") + pct("z2", "prod_pct") +
-    geom_text(data = hd, aes(x, -0.05, label = lab, hjust = ifelse(v == "name", 0, 0.5)), size = 3.6, fontface = "bold", colour = NAVY, family = "Helvetica", lineheight = 0.9) +
-    facet_wrap(~panel, nrow = 1) + scale_y_reverse(limits = c(k + 0.5, -0.6), expand = c(0, 0)) + scale_x_continuous(limits = c(-0.47, 5.45), expand = c(0, 0)) +
+    num("p1") + num("p2") + pct("z1", "sc_pct") + pct("z2", "prod_pct") + annotate("segment", x = -0.45, xend = XR - 0.02, y = 0.5, yend = 0.5, colour = "#14213d", linewidth = 0.9) +
+    geom_text(data = hd, aes(x, -0.05, label = lab, hjust = ifelse(v == "name", 0, 0.5)), size = 3.2, fontface = "bold", colour = NAVY, family = "Helvetica", lineheight = 0.9) +
+    facet_wrap(~panel, nrow = 1) + scale_y_reverse(limits = c(k + 0.5, -0.6), expand = c(0, 0)) + scale_x_continuous(limits = c(-0.47, XR), expand = c(0, 0)) +
     labs(title = "Speed Control Redraft: We Identify Several Well-Known Steals and Underperformers",
          subtitle = sprintf("The 10 drafted WRs Speed Control moves furthest up and down for their pick, 2023-25 classes together.  +1 SD of Speed Control = redrafted about %d%% earlier", round(100 * (1 - rb$m))),
-         caption = paste0(sprintf("Times Earlier / Later: actual pick ÷ Redraft pick, or the reverse (the change in log pick), so the same Speed Control moves every pick by the same factor.\nRedraft: actual pick × %.2f ^ (Speed Control z); 262+ = past the last pick. Speed Control is scored out of fold; its percentile is within class. Production beyond expectation:\nsnaps, targets per route and yards per route beyond what draft pick and class predict, as a percentile of the %d WRs in the model.", rb$m, rb$n), note)) +
+         caption = paste0(sprintf("Times Earlier / Later: actual pick ÷ Redraft pick, or the reverse (the change in log pick), so the same Speed Control moves every pick by the same factor.\nRedraft: actual pick × %.2f ^ (Speed Control z); 262+ = past the last pick. Speed Control is scored out of fold; its percentile is within class. Production beyond expectation:\nsnaps, targets per route and yards per route beyond what draft pick and class predict, as a percentile of the %d WRs in the model. %s", rb$m, rb$n, LOGO_NOTE), note)) +
     theme_paper() + theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), axis.text = element_blank(), axis.title = element_blank(),
                          strip.text = element_text(face = "bold", size = 18, hjust = 0.5, colour = NAVY, margin = margin(2, 0, 2, 0)), panel.spacing = unit(1.2, "lines"),
                          plot.title = element_text(hjust = 0.5, size = 20), plot.subtitle = element_text(hjust = 0.5), plot.caption = element_text(hjust = 0.5),
