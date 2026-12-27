@@ -1,5 +1,14 @@
 # The play video: one NFL route split into stem / break / exit, drawn frame by frame beside the broadcast clip.
 
+# The panels beside the broadcast clip.
+theme_video <- function(size = 12) theme_minimal(base_size = size, base_family = "Helvetica") +
+  theme(panel.grid.minor = element_blank(), panel.grid.major = element_line(colour = "#e6e9ee", linewidth = 0.4),
+        text = element_text(colour = "#14213d"), axis.text = element_text(colour = "#5b6068"),
+        plot.title = element_text(face = "bold", size = size * 1.35, colour = NAVY, hjust = 0.5), plot.title.position = "plot",
+        plot.subtitle = element_text(colour = "#5b6068", hjust = 0.5, margin = margin(b = 10)), strip.text = element_text(face = "bold", size = size, hjust = 0),
+        plot.caption = element_text(colour = "#5b6068", hjust = 0, size = size * 0.75), plot.caption.position = "plot",
+        legend.position = "top", legend.justification = "left", legend.title = element_blank(), plot.margin = margin(14, 18, 12, 14))
+
 #' One player's tracking rows on one play, snap to the end of the play (the last event: out of bounds, tackle, ...),
 #' with t = seconds from the snap. Events are kept so the video can mark the throw and the catch.
 play_frames <- function(game, play, id, season) {
@@ -99,7 +108,7 @@ route_panel <- function(p, tt, sideline, catch_t, size = 17) {
     scale_colour_manual(values = PHASE_COL, guide = "none") + scale_linewidth_manual(values = c(`FALSE` = 2.6, `TRUE` = 1.6), guide = "none") +
     coord_equal(xlim = c(r$x0, r$x1), ylim = c(r$y0, r$y1), expand = FALSE) +
     labs(title = "Route Path", x = "Yards toward the sideline, from where he lined up", y = "Yards downfield") +
-    theme_paper(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
+    theme_video(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
 }
 
 #' Speed panel: break and exit shaded, speed so far coloured by phase, throw and catch marked, a line at now.
@@ -123,7 +132,7 @@ speed_panel <- function(p, tt, events, size = 17) {
     scale_y_continuous(breaks = seq(0, top, 2), limits = c(0, top), expand = c(0, 0)) +
     labs(title = "Speed Over the Play",
          x = "Seconds from the snap", y = "Speed (yd/s)") +
-    theme_paper(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
+    theme_video(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
 }
 
 # 16:9 layout (1920 x 1080, as BDB submission videos): title across the top; the clip at the left with speed over

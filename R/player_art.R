@@ -2,7 +2,6 @@
 # Downloaded once to output/art; the pictures belong to the NFL and its teams.
 NFLVERSE_PLAYERS <- "https://github.com/nflverse/nflverse-data/releases/download/players/players.csv"
 NFLVERSE_TEAMS <- "https://raw.githubusercontent.com/nflverse/nflverse-pbp/master/teams_colors_logos.csv"
-LOGO_NOTE <- "Logo: the team that drafted him."
 
 #' Download url once to output/art and return the file.
 fetch_art <- function(url, name) {
