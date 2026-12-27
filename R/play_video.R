@@ -1,14 +1,5 @@
 # The play video: one NFL route split into stem / break / exit, drawn frame by frame beside the broadcast clip.
 
-# The panels beside the broadcast clip.
-theme_video <- function(size = 12) theme_minimal(base_size = size, base_family = "Helvetica") +
-  theme(panel.grid.minor = element_blank(), panel.grid.major = element_line(colour = "#e6e9ee", linewidth = 0.4),
-        text = element_text(colour = "#14213d"), axis.text = element_text(colour = "#5b6068"),
-        plot.title = element_text(face = "bold", size = size * 1.35, colour = NAVY, hjust = 0.5), plot.title.position = "plot",
-        plot.subtitle = element_text(colour = "#5b6068", hjust = 0.5, margin = margin(b = 10)), strip.text = element_text(face = "bold", size = size, hjust = 0),
-        plot.caption = element_text(colour = "#5b6068", hjust = 0, size = size * 0.75), plot.caption.position = "plot",
-        legend.position = "top", legend.justification = "left", legend.title = element_blank(), plot.margin = margin(14, 18, 12, 14))
-
 #' One player's tracking rows on one play, snap to the end of the play (the last event: out of bounds, tackle, ...),
 #' with t = seconds from the snap. Events are kept so the video can mark the throw and the catch.
 play_frames <- function(game, play, id, season) {
@@ -65,81 +56,59 @@ route_frame <- function(p, play_direction) {
   p[]
 }
 
-PHASE_COL <- c(stem = "#00205B", `break` = "#2a6fdb", exit = "#7FB5E6", after = "#c3c8cf")
-PHASE_NAME <- c(stem = "Stem", `break` = "Break", exit = "Exit", after = "After the exit")
-BALL_FILL <- "#9a5a22"; BALL_EDGE <- "#7a4316"
+PHASE_COL <- c(stem = "#00205B", `break` = "#2a6fdb", exit = "#7FB5E6", after = "#8d897e")
+PHASE_NAME <- c(stem = "Stem", `break` = "Break", exit = "Exit", after = "After the Exit")
+PHASE_TEXT <- replace(PHASE_COL, c("exit", "after"), c("#3f8fce", "#6d695f"))   # text in the light colours is a shade darker
+FIELD_COL <- c(grass = "#dbe3cf", line = "#ffffff", out = "#bfc4b4", bar = "#ddd5c3")
 
-#' The play at time tt (seconds from the snap): frames up to tt, plus the receiver's interpolated position and speed.
+#' Time, position, speed and phase at time tt (seconds from the snap), between the tracked frames; it holds still before and after the play.
 play_at <- function(p, tt) {
   tt <- min(max(tt, 0), max(p$t))
-  now <- data.table(t = tt, lat = approx(p$t, p$lat, tt)$y, down = approx(p$t, p$down, tt)$y, s = approx(p$t, p$s, tt)$y,
-                    phase = p$phase[findInterval(tt, p$t)])
-  past <- rbind(p[t <= tt, .(t, lat, down, s, phase)], now)
-  # phase runs joined to the next run, so the drawn line has no gaps
-  past[, run := rleid(phase)]
-  joins <- past[, .SD[1], by = run][-1][, run := run - 1L]
-  list(past = rbind(past, joins)[order(run, t)], now = now)
+  data.table(t = tt, lat = approx(p$t, p$lat, tt)$y, down = approx(p$t, p$down, tt)$y, s = approx(p$t, p$s, tt)$y, phase = as.character(p$phase[findInterval(tt, p$t)]))
 }
 
-#' One football marker (as in the viewer) centred at (x, y), `w` wide in data units, `asp` = y units per x unit.
-ball_shape <- function(x, y, w, asp = 1) {
-  u <- seq(-1, 1, length.out = 40)
-  data.table(x = x + c(u, rev(u)) * w / 2, y = y + c(1 - u^2, -(1 - rev(u)^2)) * w * 0.36 * asp)
+# 1920 x 1080: clip at the left with the speed readout under it, the curtain at the right. Boxes are x, y, w, h in pixels from the top left.
+LAYOUT <- list(w = 1920, h = 1080, header = c(0, 0, 1920, 100), clip = c(24, 104, 960, 521), readout = c(24, 640, 960, 440), curtain = c(990, 100, 930, 980))
+
+# Camera: turn = degrees the field is turned, so downfield runs up and to the right; tilt = degrees looking down (90 = straight down);
+# rise = yards of wall for each yd/s.
+CAMERA <- list(turn = 53, tilt = 50, rise = 1.25)
+
+#' Field position (yards) and speed (yd/s) to screen position.
+project <- function(lat, down, z = 0, cam = CAMERA) {
+  a <- cam$turn * pi / 180; e <- cam$tilt * pi / 180
+  data.table(px = lat * cos(a) + down * sin(a), py = (down * cos(a) - lat * sin(a)) * sin(e) + z * cam$rise * cos(e))
 }
 
-#' Route panel: the whole route faint, the part run so far coloured by phase, phase names once reached, the catch.
-route_panel <- function(p, tt, sideline, catch_t, size = 17) {
-  a <- play_at(p, tt); r <- p[, .(x0 = min(lat, sideline) - 1.5, x1 = max(lat, sideline) + 1, y0 = min(down) - 1, y1 = max(down) + 1.5)]
-  lab <- p[phase != "after", .(t = t[ceiling(.N / 2)], lat = lat[ceiling(.N / 2)], down = down[ceiling(.N / 2)], t_on = min(t)), by = phase][t_on <= tt]
-  lab[, `:=`(nx = fifelse(phase == "stem", lat - 1.2, lat + 1), ny = fifelse(phase == "exit", down + 1.4, down),
-             hj = fifelse(phase == "stem", 1, 0))]
-  g <- ggplot() +
-    annotate("segment", x = sideline, xend = sideline, y = r$y0, yend = r$y1, colour = "#5b6068", linewidth = 2) +
-    annotate("text", x = sideline - 0.5, y = r$y1, label = "Sideline", hjust = 1, vjust = 1, colour = "#5b6068", size = size * 0.3) +
-    geom_path(data = p, aes(lat, down), colour = "#e6e9ee", linewidth = 2.4, lineend = "round") +
-    geom_path(data = a$past, aes(lat, down, colour = phase, group = run, linewidth = phase == "after"), lineend = "round", linejoin = "round") +
-    geom_text(data = lab, aes(nx, ny, label = PHASE_NAME[as.character(phase)], colour = phase, hjust = hj), fontface = "bold", size = size * 0.36)
-  if (tt >= catch_t) {
-    cp <- p[which.min(abs(t - catch_t))]
-    g <- g + geom_polygon(data = ball_shape(cp$lat, cp$down, 1.4), aes(x, y), fill = BALL_FILL, colour = BALL_EDGE, linewidth = 0.6) +
-      annotate("text", x = cp$lat, y = cp$down - 1.3, label = "Catch", colour = BALL_EDGE, fontface = "bold", size = size * 0.3, vjust = 1)
+#' When each phase starts and ends (it ends where the next one starts, so the wall has no gaps).
+phase_times <- function(p) p[, .(from = min(t)), by = phase][order(from)][, to := shift(from, -1, fill = max(p$t))][]
+
+#' The field in yards: lat from x0 to the sideline, a strip out of bounds past it, down from y0 to y1.
+curtain_field <- function(p, sideline) list(x0 = floor(min(p$lat)) - 3, x1 = sideline, x2 = sideline + 4, y0 = min(p$down) - 3, y1 = ceiling(max(p$down)) + 3)
+
+#' The wall up to now, one shape per phase: along the ground, then back along the top (edge = "top").
+wall_shapes <- function(past, ph) {
+  shape <- function(k, from, to) {
+    w <- past[t >= from & t <= to]; if (nrow(w) < 2) return(NULL)
+    rbind(cbind(project(w$lat, w$down), phase = k, edge = "ground"), cbind(project(w$lat, w$down, w$s), phase = k, edge = "top")[.N:1])
   }
-  g + geom_point(data = a$now, aes(lat, down), shape = 21, size = 5.5, stroke = 2, fill = "white", colour = "#00205B") +
-    scale_colour_manual(values = PHASE_COL, guide = "none") + scale_linewidth_manual(values = c(`FALSE` = 2.6, `TRUE` = 1.6), guide = "none") +
-    coord_equal(xlim = c(r$x0, r$x1), ylim = c(r$y0, r$y1), expand = FALSE) +
-    labs(title = "Route Path", x = "Yards toward the sideline, from where he lined up", y = "Yards downfield") +
-    theme_video(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
+  rbindlist(Map(shape, as.character(ph$phase), ph$from, ph$to))
 }
 
-#' Speed panel: break and exit shaded, speed so far coloured by phase, throw and catch marked, a line at now.
-speed_panel <- function(p, tt, events, size = 17) {
-  a <- play_at(p, tt); top <- ceiling(max(p$s) + 1); end <- max(p$t)
-  band <- p[phase %in% c("break", "exit"), .(t0 = min(t), t1 = max(t) + 0.1), by = phase]
-  ph <- p[phase != "after", .(t = (min(t) + max(t) + 0.1) / 2, t_on = min(t)), by = phase][t_on <= tt]
-  ev <- events[t <= tt]
-  ggplot() +
-    geom_rect(data = band, aes(xmin = t0, xmax = t1, ymin = -Inf, ymax = Inf, fill = phase), alpha = 0.12) +
-    geom_vline(data = ev, aes(xintercept = t), colour = "#7C7E7F", linetype = "22", linewidth = 0.6) +
-    geom_text(data = ev, aes(t, top - 0.2, label = label), colour = "#5b6068", hjust = 1.05, vjust = 1, size = size * 0.28) +
-    geom_line(data = p, aes(t, s), colour = "#e6e9ee", linewidth = 2.2) +
-    geom_line(data = a$past, aes(t, s, colour = phase, group = run, linewidth = phase == "after"), lineend = "round") +
-    geom_text(data = ph, aes(t, 0.5, label = PHASE_NAME[as.character(phase)], colour = phase), fontface = "bold", size = size * 0.34) +
-    geom_vline(xintercept = a$now$t, colour = "#00205B", linewidth = 0.4) +
-    geom_point(data = a$now, aes(t, s), shape = 21, size = 5.5, stroke = 2, fill = "white", colour = "#00205B") +
-    scale_colour_manual(values = PHASE_COL, guide = "none") + scale_fill_manual(values = PHASE_COL, guide = "none") +
-    scale_linewidth_manual(values = c(`FALSE` = 2.6, `TRUE` = 1.6), guide = "none") +
-    scale_x_continuous(breaks = 0:floor(end), limits = c(0, end + 0.05), expand = expansion(add = c(0.1, 0.1))) +
-    scale_y_continuous(breaks = seq(0, top, 2), limits = c(0, top), expand = c(0, 0)) +
-    labs(title = "Speed Over the Play",
-         x = "Seconds from the snap", y = "Speed (yd/s)") +
-    theme_video(size) + theme(plot.title = element_text(size = size * 1.1, colour = "#14213d", hjust = 0))
+#' Name of each phase once reached, on the open grass beside the middle of its stretch of the route.
+phase_labels <- function(p, ph, tt) {
+  k <- ph[from <= tt & phase != "after"]; mid <- (k$from + k$to) / 2
+  m <- project(approx(p$t, p$lat, mid)$y, approx(p$t, p$down, mid)$y)
+  k[, `:=`(px = m$px + c(stem = 0.7, `break` = 0, exit = -0.7)[as.character(phase)], py = m$py - c(stem = 0.3, `break` = 1.8, exit = 0.8)[as.character(phase)], hj = c(stem = 0, `break` = 0.35, exit = 1)[as.character(phase)])]
 }
 
-# 16:9 layout (1920 x 1080, as BDB submission videos): title across the top; the clip at the left with speed over
-# the play under it, the same width; the route path at the right with a live readout under it.
-# Boxes are x, y, w, h in pixels from the top left.
-LAYOUT <- list(w = 1920, h = 1080, header = c(0, 0, 1920, 92), clip = c(0, 92, 1180, 640),
-               speed = c(0, 732, 1180, 348), route = c(1180, 92, 740, 580), readout = c(1180, 672, 740, 408))
+#' Lines, dots and labels of the throw and the catch, once reached.
+curtain_marks <- function(p, tt, throw_t, catch_t) {
+  m <- data.table(t = c(throw_t, catch_t), name = c("Throw", "Catch"))[t <= tt]
+  if (!nrow(m)) return(NULL)
+  m[, c("lat", "down", "s") := lapply(c("lat", "down", "s"), function(k) approx(p$t, p[[k]], t)$y)]
+  cbind(m, foot = project(m$lat, m$down), top = project(m$lat, m$down, m$s))
+}
 
 #' Print a ggplot into a pixel box of the current device.
 print_in <- function(g, box, L = LAYOUT) {
@@ -147,37 +116,72 @@ print_in <- function(g, box, L = LAYOUT) {
                                width = grid::unit(box[3] / L$w, "npc"), height = grid::unit(box[4] / L$h, "npc"), just = c("left", "top")))
 }
 
-#' Title bar.
-header_plot <- function(title, subtitle) ggplot() + theme_void() + labs(title = title, subtitle = subtitle) +
-  theme(plot.title = element_text(face = "bold", size = 28, colour = "#00205B", family = "Helvetica"),
-        plot.subtitle = element_text(size = 17, colour = "#5b6068", family = "Helvetica", margin = margin(t = 6)),
-        plot.title.position = "plot", plot.margin = margin(14, 22, 6, 22))
-
-#' Live readout under the route: time, phase, speed and distance to the sideline, and the phase colour key.
-readout_panel <- function(p, tt, sideline, size = 20) {
-  a <- play_at(p, tt)$now; ph <- as.character(a$phase)
-  left <- (sideline - a$lat) * sign(sideline)   # yards left before the sideline
-  rows <- data.table(y = 4:1, lbl = c("Time from the snap", "Phase", "Speed", "To the sideline"),
-                     val = c(sprintf("%.1f s", a$t), PHASE_NAME[ph], sprintf("%.1f yd/s", a$s),
-                             if (left >= 0) sprintf("%.1f yd", left) else "out of bounds"),
-                     col = c("#14213d", PHASE_COL[[ph]], "#14213d", "#14213d"))
-  rows[val == "After the exit", col := "#7C7E7F"]
-  key <- data.table(x = c(0, 1.05, 1.95, 2.75), lab = PHASE_NAME, col = PHASE_COL)
-  ggplot() +
-    geom_text(data = rows, aes(0, y, label = lbl), hjust = 0, colour = "#5b6068", size = size * 0.33) +
-    geom_text(data = rows, aes(4.2, y, label = val, colour = I(col)), hjust = 1, fontface = "bold", size = size * 0.42) +
-    geom_segment(data = key, aes(x = x, xend = x + 0.22, y = -0.1, yend = -0.1, colour = I(col)), linewidth = 3, lineend = "round") +
-    geom_text(data = key, aes(x + 0.3, -0.1, label = lab), hjust = 0, colour = "#5b6068", size = size * 0.27) +
-    coord_cartesian(xlim = c(0, 4.2), ylim = c(-0.4, 4.4), expand = FALSE, clip = "off") + theme_void() +
-    theme(plot.margin = margin(14, 40, 18, 22))
+#' Curtain panel at time tt. `throw_t`, `catch_t` = seconds from the snap; size = text size in points.
+curtain_panel <- function(p, tt, sideline, throw_t, catch_t, size = 19) {
+  f <- curtain_field(p, sideline); yards <- seq(0, f$y1, 5); ph <- phase_times(p)
+  box <- function(x0, x1) project(c(x0, x1, x1, x0), c(f$y0, f$y0, f$y1, f$y1))
+  line <- function(x0, y0, x1, y1) { a <- project(x0, y0); b <- project(x1, y1); data.table(x = a$px, y = a$py, xend = b$px, yend = b$py) }
+  # the play so far, with now as its last point
+  now <- play_at(p, tt); at <- sort(unique(c(p$t, now$t))); at <- at[at <= now$t]
+  past <- data.table(t = at, lat = approx(p$t, p$lat, at)$y, down = approx(p$t, p$down, at)$y, s = approx(p$t, p$s, at)$y)
+  wall <- wall_shapes(past, ph); marks <- curtain_marks(p, now$t, throw_t, catch_t)
+  foot <- project(past$lat, past$down); route <- project(p$lat, p$down); here <- project(now$lat, now$down)
+  names <- phase_labels(p, ph, now$t); turn <- function(x0, y0, x1, y1) { l <- line(x0, y0, x1, y1); atan2(l$yend - l$y, l$xend - l$x) * 180 / pi }
+  yl <- project(f$x1 + 1.3, yards); side <- project(f$x1 + 1.3, 2.5); axis <- project(f$x1 + 2.9, 7.5); along <- turn(f$x1, 0, f$x1, 5)   # labels sit on the strip past the sideline
+  g <- ggplot() + geom_polygon(data = box(f$x0, f$x1), aes(px, py), fill = FIELD_COL[["grass"]]) + geom_polygon(data = box(f$x1, f$x2), aes(px, py), fill = FIELD_COL[["out"]]) +
+    geom_segment(data = line(f$x0, yards, f$x1, yards), aes(x, y, xend = xend, yend = yend), colour = FIELD_COL[["line"]], linewidth = 0.9) +
+    geom_segment(data = line(f$x1, f$y0, f$x1, f$y1), aes(x, y, xend = xend, yend = yend), colour = FIELD_COL[["line"]], linewidth = 3.5) +
+    geom_text(data = yl, aes(px, py, label = yards), angle = along, colour = MUTED, size = size / .pt * 0.8, family = "Helvetica") +
+    annotate("text", x = side$px, y = side$py, label = "Sideline", angle = along, colour = MUTED, fontface = "bold", size = size / .pt * 0.8, family = "Helvetica") +
+    annotate("text", x = axis$px, y = axis$py, label = "Yards Downfield", angle = along, colour = MUTED, size = size / .pt * 0.8, family = "Helvetica") +
+    geom_path(data = route, aes(px, py), colour = "#ffffff", linewidth = 1.4, linetype = "22")
+  if (nrow(wall)) {
+    g <- g + geom_polygon(data = wall, aes(px, py, group = phase, fill = phase), alpha = 0.62) +
+      geom_path(data = wall[edge == "top"], aes(px, py, group = phase, colour = phase), linewidth = 2.6, lineend = "round") +
+      geom_path(data = foot, aes(px, py), colour = DARK, linewidth = 0.8) +
+      geom_text(data = names, aes(px, py, label = PHASE_NAME[as.character(phase)], colour = I(PHASE_TEXT[as.character(phase)]), hjust = hj), fontface = "bold", size = size / .pt * 1.1, family = "Helvetica")
+  }
+  if (!is.null(marks)) g <- g + geom_segment(data = marks, aes(foot.px, foot.py, xend = top.px, yend = top.py), colour = DARK, linewidth = 0.7) +
+    geom_point(data = marks, aes(top.px, top.py), shape = 21, size = 5, stroke = 1.8, fill = "white", colour = DARK) +
+    geom_text(data = marks, aes(top.px + 0.7, top.py + 0.5, label = sprintf("%s\n%.1f yd/s", name, s)), hjust = 0, vjust = 0, lineheight = 0.95, fontface = "bold", colour = DARK, size = size / .pt, family = "Helvetica")
+  lim <- rbind(box(f$x0, f$x1), box(f$x1, f$x2))
+  g + geom_point(data = here, aes(px, py), size = 6.5, colour = PHASE_COL[[now$phase]]) + geom_point(data = here, aes(px, py), size = 6.5, shape = 21, fill = NA, colour = "white", stroke = 1.2) +
+    scale_fill_manual(values = PHASE_COL, guide = "none") + scale_colour_manual(values = PHASE_COL, guide = "none") +
+    coord_equal(xlim = range(lim$px) + c(-0.3, 0.3), ylim = range(lim$py) + c(-0.3, 0.3), expand = FALSE, clip = "off") +
+    labs(title = "Speed Curtain", subtitle = "Wall Height Is His Speed at Each Spot on the Route") + theme_void(base_family = "Helvetica") +
+    theme(plot.title = element_text(face = "bold", size = size * 1.25, hjust = 0.5, colour = INK), plot.subtitle = element_text(size = size, hjust = 0.5, colour = MUTED, margin = margin(t = 5)),
+          plot.background = element_rect(fill = CREAM, colour = NA), plot.margin = margin(8, 14, 8, 14))
 }
 
-#' One full 1920 x 1080 frame for time tt, with the clip's box left white (the video is laid over it).
-write_frame <- function(file, p, tt, sideline, events, catch_t, title, subtitle, L = LAYOUT) {
-  ragg::agg_png(file, width = L$w, height = L$h, res = 96, background = "white")
-  print_in(header_plot(title, subtitle), L$header, L)
-  print_in(route_panel(p, tt, sideline, catch_t) + theme(plot.margin = margin(4, 22, 2, 14)), L$route, L)
-  print_in(readout_panel(p, tt, sideline), L$readout, L)
-  print_in(speed_panel(p, tt, events) + theme(plot.margin = margin(8, 20, 6, 14)), L$speed, L)
+#' Speed readout: his speed now as a large number over a bar that ends at his top speed on the play, then the time, the phase, the distance to the sideline and the phase colour key.
+curtain_readout <- function(p, tt, sideline, size = 20) {
+  a <- play_at(p, tt); ph <- a$phase; top <- max(p$s); gap <- sideline - a$lat
+  rows <- data.table(y = c(35, 25, 15), lbl = c("Time From the Snap", "Phase", "To the Sideline"), val = c(sprintf("%.1f s", a$t), PHASE_NAME[[ph]], if (gap >= 0) sprintf("%.1f yd", gap) else "Out of Bounds"),
+                     col = c(INK, PHASE_TEXT[[ph]], INK))
+  key <- data.table(x = c(0, 21, 44, 64), lab = PHASE_NAME, col = PHASE_COL)
+  ggplot() +
+    annotate("text", x = 0, y = 92, label = "Speed", hjust = 0, fontface = "bold", colour = INK, size = size / .pt * 1.2, family = "Helvetica") +
+    annotate("text", x = -0.5, y = 60, label = sprintf("%.1f", a$s), hjust = 0, vjust = 0, fontface = "bold", colour = rows$col[2], size = 96 / .pt, family = "Helvetica") +
+    annotate("text", x = 20.5, y = 61, label = "yd/s", hjust = 0, vjust = 0, colour = MUTED, size = size / .pt * 1.4, family = "Helvetica") +
+    annotate("rect", xmin = 0, xmax = 100, ymin = 45, ymax = 51, fill = FIELD_COL[["bar"]]) + annotate("rect", xmin = 0, xmax = 100 * a$s / top, ymin = 45, ymax = 51, fill = PHASE_COL[[ph]]) +
+    annotate("text", x = 100, y = 56, label = sprintf("Top Speed on the Play: %.1f yd/s", top), hjust = 1, colour = MUTED, size = size / .pt * 0.85, family = "Helvetica") +
+    geom_text(data = rows, aes(0, y, label = lbl), hjust = 0, colour = MUTED, size = size / .pt, family = "Helvetica") +
+    geom_text(data = rows, aes(100, y, label = val, colour = I(col)), hjust = 1, fontface = "bold", size = size / .pt * 1.2, family = "Helvetica") +
+    geom_segment(data = key, aes(x, 3, xend = x + 5, yend = 3, colour = I(col)), linewidth = 3) + geom_text(data = key, aes(x + 7, 3, label = lab), hjust = 0, colour = MUTED, size = size / .pt * 0.85, family = "Helvetica") +
+    coord_cartesian(xlim = c(0, 100), ylim = c(0, 98), expand = FALSE, clip = "off") + theme_void() + theme(plot.background = element_rect(fill = CREAM, colour = NA), plot.margin = margin(4, 6, 10, 6))
+}
+
+#' Title and subtitle, centred as on the figures.
+curtain_header <- function(title, subtitle) ggplot() + theme_void(base_family = "Helvetica") + labs(title = title, subtitle = subtitle) +
+  theme(plot.title = element_text(face = "bold", size = 28, hjust = 0.5, colour = INK), plot.subtitle = element_text(size = 18, hjust = 0.5, colour = MUTED, margin = margin(t = 6)),
+        plot.background = element_rect(fill = CREAM, colour = NA), plot.margin = margin(14, 22, 4, 22))
+
+#' One full 1920 x 1080 frame for time tt; the video is laid over the clip's box.
+write_frame <- function(file, p, tt, sideline, events, title, subtitle, L = LAYOUT) {
+  throw_t <- events[label == "Throw", t]; catch_t <- events[label == "Catch", t]
+  ragg::agg_png(file, width = L$w, height = L$h, res = 96, background = CREAM)
+  print_in(curtain_header(title, subtitle), L$header, L)
+  print_in(curtain_panel(p, tt, sideline, throw_t, catch_t), L$curtain, L)
+  print_in(curtain_readout(p, tt, sideline), L$readout, L)
   invisible(dev.off())
 }
