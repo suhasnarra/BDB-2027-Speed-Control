@@ -1,12 +1,13 @@
-# The play video (1920 x 1080): the broadcast clip of one play next to the receiver's route and speed from the tracking.
+# The play video (1920 x 1080): the broadcast clip of one play next to a speed curtain from the tracking: the
+# receiver's route on the field, with a wall as tall as he is fast at each spot.
 #   Rscript scripts/10_play_video.R path/to/clip.mov      (needs ffmpeg)
 # Writes output/jsn_out_route.mp4. The finished video is figures/0_jsn_out_route.mp4.
 # The play: https://youtu.be/CgCJ2nBAEaU?t=969
 for (f in c("config.R", "break_phases.R", "plots.R", "play_video.R")) source(here::here("R", f))
 
 PLAY <- list(game = 2026012501, play = 3958, id = 55884, season = 2025,
-             title = "Jaxon Smith-Njigba's out route: slows down at the throw so he can turn upfield after the catch",
-             subtitle = "2025 NFC Championship  ·  2nd & 10, 3:05 left in the 4th vs the Rams  ·  14-yard catch, brought down inbounds")
+             title = "Jaxon Smith-Njigba's Out Route: Slows Down at the Throw So He Can Turn Upfield After the Catch",
+             subtitle = "2025 NFC Championship  ·  2nd & 10, 3:05 Left in the 4th vs the Rams  ·  14-Yard Catch")
 # Where the play sits in the clip, in seconds of the clip (read off the video: the ball leaves the ground at the snap,
 # and the throw then lines up with the tracking's pass_forward). The clip shows the play from LEAD s before the snap
 # to TAIL s after the last tracked frame; before the snap and after the end the panels hold still.
@@ -18,7 +19,7 @@ build_play <- function(pl = PLAY) {
   dir <- fread(data_file("player_play.csv"))[game_id == pl$game & play_id == pl$play & nfl_id == pl$id, play_direction]
   p <- route_frame(play_phases(f), dir)
   ev <- p[event %in% c("pass_forward", "pass_outcome_caught"), .(t, label = c(pass_forward = "Throw", pass_outcome_caught = "Catch")[event])]
-  list(p = p, sideline = attr(p, "sideline"), events = ev, catch_t = ev[label == "Catch", t])
+  list(p = p, sideline = attr(p, "sideline"), events = ev)
 }
 
 #' Panel frames for every video frame of the cut clip, into `dir` (frame_0001.png, ...).
@@ -26,7 +27,7 @@ render_panels <- function(b, dir, clip = CLIP) {
   dir.create(dir, FALSE, TRUE); unlink(file.path(dir, "frame_*.png"))
   n <- ceiling((clip$lead + max(b$p$t) + clip$tail) * clip$fps)
   tt <- (seq_len(n) - 1) / clip$fps - clip$lead
-  for (i in seq_len(n)) write_frame(file.path(dir, sprintf("frame_%04d.png", i)), b$p, tt[i], b$sideline, b$events, b$catch_t, PLAY$title, PLAY$subtitle)
+  for (i in seq_len(n)) write_frame(file.path(dir, sprintf("frame_%04d.png", i)), b$p, tt[i], b$sideline, b$events, PLAY$title, PLAY$subtitle)
   n
 }
 
