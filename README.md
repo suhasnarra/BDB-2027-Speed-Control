@@ -22,7 +22,7 @@ R/                          functions
   break_phases.R              stem, break and exit of a route
   player_art.R                player headshots and draft-team logos
   plots.R                     figures
-  play_video.R                frames of the play video
+  play_video.R                frames of the play GIF
 scripts/                    the analysis, run in order
   01_prepare_combine.R        trim the Combine reps
   02_production.R             build the production composite
@@ -33,9 +33,9 @@ scripts/                    the analysis, run in order
   07_game_transfer.R          compare with NFL routes
   08_figures.R                draw the figures
   09_viewer.R                 build the interactive tool
-  10_play_video.R             build the play video (needs the broadcast clip)
+  10_play_video.R             build the play GIF (needs the broadcast clip)
   viewer_template.html        page layout of the interactive tool
-figures/                    play video and figures, in the order of the write-up, and the thumbnail
+figures/                    play GIF and figures, in the order of the write-up, and the thumbnail
 docs/                       the interactive tool, served by GitHub Pages
 data/                       competition data (not included)
 ```
