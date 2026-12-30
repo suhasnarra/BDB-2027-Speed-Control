@@ -1,7 +1,7 @@
-# The play video: one NFL route split into stem / break / exit, drawn frame by frame beside the broadcast clip.
+# The play GIF: one NFL route split into stem / break / exit, drawn frame by frame beside the broadcast clip.
 
 #' One player's tracking rows on one play, snap to the end of the play (the last event: out of bounds, tackle, ...),
-#' with t = seconds from the snap. Events are kept so the video can mark the throw and the catch.
+#' with t = seconds from the snap. Events are kept so the GIF can mark the throw and the catch.
 play_frames <- function(game, play, id, season) {
   g <- fread(data_file(sprintf("game_tracking_%d.csv", season)))[game_id == game & play_id == play & nfl_id == id]
   g[, time := as.POSIXct(time, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")]
@@ -176,7 +176,7 @@ curtain_header <- function(title, subtitle) ggplot() + theme_void(base_family = 
   theme(plot.title = element_text(face = "bold", size = 28, hjust = 0.5, colour = INK), plot.subtitle = element_text(size = 18, hjust = 0.5, colour = MUTED, margin = margin(t = 6)),
         plot.background = element_rect(fill = CREAM, colour = NA), plot.margin = margin(14, 22, 4, 22))
 
-#' One full 1920 x 1080 frame for time tt; the video is laid over the clip's box.
+#' One full 1920 x 1080 frame for time tt; the broadcast clip is laid over its box.
 write_frame <- function(file, p, tt, sideline, events, title, subtitle, L = LAYOUT) {
   throw_t <- events[label == "Throw", t]; catch_t <- events[label == "Catch", t]
   ragg::agg_png(file, width = L$w, height = L$h, res = 96, background = CREAM)
